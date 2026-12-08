@@ -170,9 +170,11 @@ export class Abilities {
     switch (this.ids[slot]) {
       case 'dash': return this.doDash(move, yaw);
       case 'impulse': return this.doImpulse(yaw);
+      case 'lunge': return this.doLunge(pitch, yaw);
       case 'smoke': return this.doSmoke(pitch, yaw);
       case 'flash': return this.doFlash();
       case 'barrier': return this.doBarrier(pitch, yaw);
+      case 'healing': return this.doHealing();
       default: return false;
     }
   }
@@ -182,6 +184,7 @@ export class Abilities {
       case 'overdrive': return this.doOverdrive();
       case 'barrage': return this.doBarrage(pitch, yaw);
       case 'aegis': return this.doAegis();
+      case 'teleport': return this.doTeleport(pitch, yaw);
       default: return false;
     }
   }
@@ -207,6 +210,34 @@ export class Abilities {
     this.player.velocity.y = 10.6;
     this.player.onGround = false;
     if (this.audio) this.audio.jump();
+    return true;
+  }
+
+  // ---------- Poderes Q: LUNGE ----------
+  doLunge(pitch, yaw) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    this.player.velocity.x += fx * 9;
+    this.player.velocity.z += fz * 9;
+    this.player.velocity.y = 8.5;
+    this.player.onGround = false;
+    let hit = false;
+    const R = 2.8;
+    for (const bot of this.bots) {
+      if (!bot.alive) continue;
+      if (Math.hypot(bot.position.x - this.player.position.x, bot.position.z - this.player.position.z) <= R) {
+        bot.takeDamage(35, true);
+        hit = true;
+      }
+    }
+    this.banner('LUNGE', 'ARRANQUE COM LÂMINA · DANO 35');
+    return hit;
+  }
+
+  // ---------- Poderes E: CURA ----------
+  doHealing() {
+    const before = this.player.health;
+    this.player.health = Math.min(this.player.maxHealth, before + 45);
+    this.banner('CURA', `+${Math.round(this.player.health - before)} DE SAÚDE`);
     return true;
   }
 
@@ -348,6 +379,22 @@ export class Abilities {
     this.player.invulnerable = Math.max(this.player.invulnerable, 8);
     this.shield.visible = true;
     this.banner('ÉGIDE', 'ESCUDO E CURA POR 8s');
+    return true;
+  }
+
+  // ---------- Ultimate: TELEPORT ----------
+  doTeleport(pitch, yaw) {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const len = Math.hypot(fx, fz) || 1;
+    const dist = 9;
+    this.player.position.x += (fx / len) * dist;
+    this.player.position.z += (fz / len) * dist;
+    this.player.position.y = this.player.crouching ? this.player.crouchEye : this.player.eyeHeight;
+    this.player.velocity.x = 0;
+    this.player.velocity.z = 0;
+    this.player.velocity.y = 7;
+    this.player.onGround = false;
+    this.banner('TELEPORT', 'TELETRANSPORTEU · 9 M');
     return true;
   }
 

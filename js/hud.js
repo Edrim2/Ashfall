@@ -33,6 +33,7 @@ export class HUD {
           <em>ABATES</em>
         </div>
         <div id="zone-pill"><span class="dot"></span><span id="zone-text">ZONA ESTÁVEL</span></div>
+        <button id="hud-toggle" class="top-toggle" data-action="toggle-hud"><span>HUD</span></button>
       </div>
 
       <div id="panel-left">
@@ -86,6 +87,9 @@ export class HUD {
     this.speedEl = document.getElementById('speed');
     this.overdriveEl = document.getElementById('overdrive');
     this.bannerEl = document.getElementById('banner');
+    this.abilityWrap = document.getElementById('abilities');
+    this.hudToggle = document.getElementById('hud-toggle');
+    this.visible = true;
 
     this._hp = -1;
     this._ammo = '';
@@ -105,6 +109,14 @@ export class HUD {
 
     this.buildButtons();
     this.buildOverlays();
+    onTap(this.hudToggle, () => this.toggleVisible());
+  }
+
+  toggleVisible() {
+    this.visible = !this.visible;
+    this.root.classList.toggle('hidden-hud', !this.visible);
+    if (this.abilityWrap) this.abilityWrap.classList.toggle('hidden-hud', !this.visible);
+    return this.visible;
   }
 
   buildButtons() {

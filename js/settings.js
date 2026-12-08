@@ -1,6 +1,6 @@
 // Configurações do jogador (gráficos, realismo, animação) com persistência.
 export const SETTINGS_DEFAULTS = {
-  graphics: { quality: 'mid', effects: true },
+  graphics: { quality: 'low', effects: true },
   realism: true,
   animation: true,
 };

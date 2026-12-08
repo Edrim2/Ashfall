@@ -74,6 +74,33 @@ export const POWERS = {
     duration: 8,
     desc: 'Escudo por 8 s: cura total e imunidade a dano.',
   },
+  lunge: {
+    slot: 'q',
+    name: 'LUNGE',
+    icon: '👊',
+    color: '#ffb45a',
+    charges: 2,
+    recharge: 6,
+    desc: 'Arranque com lâmina: avança e derruba 35 de dano.',
+  },
+  healing: {
+    slot: 'e',
+    name: 'CURA',
+    icon: '✚',
+    color: '#7dffa8',
+    charges: 2,
+    recharge: 16,
+    desc: 'Pulso de cura: +45 de vida instantânea.',
+  },
+  teleport: {
+    slot: 'x',
+    name: 'TELEPORT',
+    icon: '⇢',
+    color: '#9df6ff',
+    gain: 30,
+    duration: 6,
+    desc: 'Teletransporte curto em direção da mira (9 m).',
+  },
 };
 
 export const POWER_SLOTS = [
@@ -119,9 +146,33 @@ export const AGENTS = {
     mods: { speed: 0.95, health: 130, dashRecharge: 1, smokeRecharge: 1, smokeLife: 1, reload: 0.85, ultGain: 1.1 },
     powers: { q: 'impulse', e: 'barrier', x: 'overdrive' },
   },
+  ren: {
+    id: 'ren',
+    name: 'REN',
+    role: 'TANQUE',
+    initial: 'R',
+    color: '#7dffa8',
+    desc: 'Forte e lento. Maior vida do jogo e sobrevive ao que ninguém sobrevive.',
+    passive: '+40 de vida · resistência passiva a dano contínuo',
+    stats: { mobilidade: 55, vida: 135, poder: 70 },
+    mods: { speed: 0.92, health: 170, dashRecharge: 1, smokeRecharge: 1, smokeLife: 1, ultGain: 1 },
+    powers: { q: 'impulse', e: 'smoke', x: 'aegis' },
+  },
+  jax: {
+    id: 'jax',
+    name: 'JAX',
+    role: 'CAÇADOR',
+    initial: 'J',
+    color: '#ff7a2d',
+    desc: 'Caçador rápido e letal. Mobilidade alta, dash curto e bombardeo para flushar o alvo.',
+    passive: '+10% de velocidade · dash recarrega 25% mais rápido',
+    stats: { mobilidade: 98, vida: 62, poder: 90 },
+    mods: { speed: 1.12, health: 100, dashRecharge: 0.8, smokeRecharge: 1, smokeLife: 1, ultGain: 1.05 },
+    powers: { q: 'dash', e: 'flash', x: 'barrage' },
+  },
 };
 
-export const AGENT_LIST = ['kai', 'vex', 'orion'];
+export const AGENT_LIST = ['kai', 'vex', 'orion', 'ren', 'jax'];
 
 export const WEAPONS = {
   vandal: {

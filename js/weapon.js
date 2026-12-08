@@ -361,8 +361,14 @@ export class Weapon {
     if (this.switchTimer > 0) {
       this.switchT = Math.min(1, this.switchT + dt / this.switchDur);
       const k = 1 - Math.pow(1 - this.switchT, 3);
-      this.gun.position.lerp(this._switchFromPos, k);
       this.gun.quaternion.slerp(this._switchFromQuat, k);
+      if (this.current === 'kunai') {
+        // Kunai: animação de giro estilo CS2 na troca.
+        const spin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.sin(k * Math.PI * 2) * 0.9);
+        this.gun.quaternion.multiply(spin);
+      }
+      this.gun.position.lerp(this._switchFromPos, k);
+      this.gun.rotation.setFromQuaternion(this.gun.quaternion);
     } else {
       this.switchT = 0;
     }
@@ -541,8 +547,9 @@ export class Weapon {
   switchWeapon() {
     if (this.reloading) return;
     const i = this.order.indexOf(this.current);
-    this.current = this.order[(i + 1) % this.order.length];
-    this.switchTimer = 0.4;
+    const nextId = this.order[(i + 1) % this.order.length];
+    this.current = nextId;
+    this.switchTimer = nextId === 'kunai' ? 0.45 : 0.4;
     this.switchT = 0;
     this._switchFromPos.copy(this.gun.position);
     this._switchFromQuat.copy(this.gun.quaternion);

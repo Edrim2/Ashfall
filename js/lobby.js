@@ -91,6 +91,7 @@ export class Lobby {
 
         <footer class="lobby-foot">
           <div class="lobby-summary"></div>
+          <button class="cta ghost lobby-set" id="lobby-reset">RESETAR</button>
           <button class="cta ghost lobby-set" id="lobby-settings">⚙ CONFIGURAÇÕES</button>
           <button class="cta" id="lobby-start">ENTRAR NA PARTIDA</button>
         </footer>
@@ -150,6 +151,7 @@ export class Lobby {
     this.modeGroup = el.querySelector('.mode-group');
     this.mapGroup = el.querySelector('.map-group');
     this.settingsBtn = el.querySelector('#lobby-settings');
+    this.resetBtn = el.querySelector('#lobby-reset');
     this.settingsEl = document.getElementById('settings-screen');
     this.settingsClose = this.settingsEl.querySelector('#settings-close');
 
@@ -244,6 +246,13 @@ export class Lobby {
     });
 
     tap(this.settingsBtn, () => this.openSettings());
+
+    tap(this.resetBtn, () => {
+      try { localStorage.removeItem('ashfall.loadout.v3'); } catch (e) { /* noop */ }
+      this.loadout = normalizeLoadout(null);
+      this.refresh();
+      this.save();
+    });
 
     tap(this.settingsEl, e => {
       const btn = e.target.closest('[data-setting], [data-quality]');
