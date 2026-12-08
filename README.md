@@ -1,5 +1,7 @@
 # Ashfall — Operação Cinzas
 
+![Ashfall](ashfall-logo.svg)
+
 FPS mobile de navegador inspirado em **Valorant × Free Fire**. Roda em Three.js (r128) e foi feito para jogar na horizontal, no celular, com no máximo três dedos.
 
 > **Jogar:** https://edrim2.github.io/Ashfall/
