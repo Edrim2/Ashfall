@@ -3,15 +3,15 @@ export class Player {
     this.position = new THREE.Vector3(0, 0, 0); // position.y = altura dos pés
     this.velocity = new THREE.Vector3();
     this.maxSpeed = 6;
-    this.accel = 60;      // quão rápido ganha velocidade
+    this.accel = 60;
     this.decel = 90;      // desacelera mais rápido que acelera (counter-strafe)
-    this.gravity = 28;    // puxa o personagem para baixo
-    this.jumpSpeed = 8;   // impulso inicial do pulo
+    this.gravity = 28;
+    this.jumpSpeed = 8;
     this.eyeHeight = 1.6;
-    this.radius = 0.4;    // raio de colisão do personagem
+    this.radius = 0.4;
     this.onGround = true;
     this.crouching = false;
-    this.boxes = [];      // caixas sólidas do mapa
+    this.boxes = [];
   }
 
   setColliders(meshes) {
@@ -27,15 +27,24 @@ export class Player {
     this.onGround = false;
   }
 
-  update(dt, move) {
-    // Movimento horizontal com aceleração e desaceleração
+  // move.x = direita/esquerda, move.y = frente/trás, yaw = direção da mira
+  update(dt, move, yaw) {
+    // Converte o joystick para a direção que a câmera está olhando
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw); // frente
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);  // direita
+    let dirX = rx * move.x + fx * move.y;
+    let dirZ = rz * move.x + fz * move.y;
+    const len = Math.hypot(dirX, dirZ);
+    if (len > 1) { dirX /= len; dirZ /= len; }
+
     const speedCap = this.maxSpeed * (this.crouching ? 0.5 : 1);
-    const target = new THREE.Vector3(move.x, 0, move.y).multiplyScalar(speedCap);
-    const moving = Math.abs(move.x) + Math.abs(move.y) > 0.05;
+    const targetX = dirX * speedCap;
+    const targetZ = dirZ * speedCap;
+    const moving = Math.hypot(move.x, move.y) > 0.05;
     const rate = (moving ? this.accel : this.decel) * dt;
 
-    this.velocity.x += THREE.MathUtils.clamp(target.x - this.velocity.x, -rate, rate);
-    this.velocity.z += THREE.MathUtils.clamp(target.z - this.velocity.z, -rate, rate);
+    this.velocity.x += THREE.MathUtils.clamp(targetX - this.velocity.x, -rate, rate);
+    this.velocity.z += THREE.MathUtils.clamp(targetZ - this.velocity.z, -rate, rate);
 
     // Move e resolve cada eixo separado: assim o personagem desliza na parede
     this.position.x += this.velocity.x * dt;
@@ -59,10 +68,9 @@ export class Player {
     const p = this.position;
 
     for (const box of this.boxes) {
-      // Se o personagem está acima do topo da caixa, ele passa por cima
+      // Acima do topo da caixa: passa por cima
       if (p.y >= box.max.y - 0.05) continue;
 
-      // Testa sobreposição com o retângulo do personagem no plano XZ
       const overlapX = p.x + R > box.min.x && p.x - R < box.max.x;
       const overlapZ = p.z + R > box.min.z && p.z - R < box.max.z;
       if (!overlapX || !overlapZ) continue;
