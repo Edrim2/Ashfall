@@ -20,7 +20,7 @@ html, body {
   height: 100dvh;
   overflow: hidden;
   background: #000;
-  touch-action: none;
+  touch-action: manipulation;
   overscroll-behavior: none;
   color: #eaf1ff;
   font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
@@ -29,7 +29,9 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-canvas { display: block; }
+canvas { display: block; touch-action: none; }
+
+#hud { touch-action: none; }
 
 button { font-family: inherit; }
 

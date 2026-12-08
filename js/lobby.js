@@ -5,7 +5,6 @@ import {
 
 function tap(el, fn) {
   el.addEventListener('pointerdown', e => {
-    e.preventDefault();
     fn(e);
   });
 }
