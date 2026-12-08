@@ -1,21 +1,75 @@
+function makeTexture(size, draw, repeat = 1) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeat, repeat);
+  t.anisotropy = 4;
+  return t;
+}
+
+const floorTex = makeTexture(256, (g, s) => {
+  g.fillStyle = '#5d6360';
+  g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 700; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.18})`;
+    g.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+  }
+  g.strokeStyle = '#3c4140';
+  g.lineWidth = 4;
+  g.strokeRect(0, 0, s, s);
+}, 40);
+
+const crateTex = makeTexture(128, (g, s) => {
+  g.fillStyle = '#8a6a4a';
+  g.fillRect(0, 0, s, s);
+  g.strokeStyle = '#5e4630';
+  g.lineWidth = 4;
+  for (let x = 0; x <= s; x += s / 4) {
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, s); g.stroke();
+  }
+  g.strokeRect(4, 4, s - 8, s - 8);
+  g.fillStyle = '#2e2418';
+  [[10, 10], [s - 14, 10], [10, s - 14], [s - 14, s - 14]].forEach(([x, y]) => g.fillRect(x, y, 4, 4));
+});
+
+const brickTex = makeTexture(128, (g, s) => {
+  g.fillStyle = '#9a7a5a';
+  g.fillRect(0, 0, s, s);
+  g.strokeStyle = '#6e5238';
+  g.lineWidth = 3;
+  for (let y = 0; y <= s; y += 32) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
+    const off = (y / 32) % 2 ? 0 : 32;
+    for (let x = off; x <= s; x += 64) {
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke();
+    }
+  }
+});
+
+// Cada caixa ganha uma cópia da textura com repetição proporcional ao tamanho
+function boxMat(tex, w, h, d, tint = 0xffffff) {
+  const t = tex.clone();
+  t.repeat.set(Math.max(w, d) / 3, h / 3);
+  t.needsUpdate = true;
+  return new THREE.MeshLambertMaterial({ map: t, color: tint });
+}
+
 export function buildMap(scene) {
   const colliders = [];
   const targets = [];
 
-  const floorMat = new THREE.MeshLambertMaterial({ color: 0x6b6b6b });
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0x8a6a4a });
-  const coverMat = new THREE.MeshLambertMaterial({ color: 0x7a5a3a });
-  const baseAMat = new THREE.MeshLambertMaterial({ color: 0x4a7ab8 });
-  const baseBMat = new THREE.MeshLambertMaterial({ color: 0xb8554a });
-
-  // Chão
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), floorMat);
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshLambertMaterial({ map: floorTex })
+  );
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  // Caixa com colisão. y do centro = metade da altura, então ela fica apoiada no chão
-  function addBox(x, z, w, h, d, mat, isTarget = false) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  // Caixa sólida. Se isTarget, também pode ser atingida
+  function solid(x, z, w, h, d, tex, tint = 0xffffff, isTarget = false) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat(tex, w, h, d, tint));
     mesh.position.set(x, h / 2, z);
     scene.add(mesh);
     colliders.push(mesh);
@@ -26,41 +80,61 @@ export function buildMap(scene) {
     return mesh;
   }
 
-  // Base com muros e uma entrada de 6 de largura voltada para o centro
-  // dir = -1 para a base sul (entrada em direção ao centro negativo de z)
-  function buildBase(cx, cz, mat, dir) {
-    addBox(cx, cz, 16, 0.2, 16, mat);             // piso marcando a base
-    const frontZ = cz + dir * 8;                  // muro da frente, virado para o centro
-    const backZ = cz - dir * 8;                   // muro de trás
-    addBox(cx - 5.5, frontZ, 5, 3, 1, wallMat);   // frente, lado esquerdo
-    addBox(cx + 5.5, frontZ, 5, 3, 1, wallMat);   // frente, lado direito (deixa a entrada no meio)
-    addBox(cx, backZ, 16, 3, 1, wallMat);         // trás
-    addBox(cx - 8, cz, 1, 3, 16, wallMat);        // lateral esquerda
-    addBox(cx + 8, cz, 1, 3, 16, wallMat);        // lateral direita
+  // Base com piso colorido, muro com entrada no centro e duas caixas de cobertura
+  function buildBase(cz, dir, tint) {
+    const platform = new THREE.Mesh(
+      new THREE.BoxGeometry(20, 0.2, 20),
+      new THREE.MeshLambertMaterial({ color: tint })
+    );
+    platform.position.set(0, 0.1, cz);
+    scene.add(platform);
+
+    const front = cz + dir * 10; // muro voltado para o centro
+    const back = cz - dir * 10;
+    solid(-6.5, front, 7, 4, 1.5, brickTex);  // frente, esquerda
+    solid(6.5, front, 7, 4, 1.5, brickTex);   // frente, direita (entrada no meio)
+    solid(0, back, 20, 4, 1.5, brickTex);     // trás
+    solid(-10, cz, 1.5, 4, 20, brickTex);     // lateral esquerda
+    solid(10, cz, 1.5, 4, 20, brickTex);      // lateral direita
+    solid(-4, cz, 2, 2.2, 2, crateTex, 0xffffff, true);
+    solid(4, cz, 2, 2.2, 2, crateTex, 0xffffff, true);
   }
 
-  buildBase(0, 45, baseAMat, -1);
-  buildBase(0, -45, baseBMat, 1);
+  buildBase(80, -1, 0x3f6fa8);   // base A (azul), sul
+  buildBase(-80, 1, 0xa84a3f);   // base B (vermelha), norte
 
-  // Rotas laterais: muros longos com espaço nas pontas
-  addBox(-22, 0, 2, 3, 30, wallMat);
-  addBox(22, 0, 2, 3, 30, wallMat);
-  addBox(-22, 26, 10, 2, 2, wallMat);
-  addBox(22, -26, 10, 2, 2, wallMat);
+  // Muro externo para o jogador não sair do mapa
+  solid(0, 120, 240, 8, 2, brickTex);
+  solid(0, -120, 240, 8, 2, brickTex);
+  solid(120, 0, 2, 8, 240, brickTex);
+  solid(-120, 0, 2, 8, 240, brickTex);
 
-  // Cobertura da área central (posições fixas, para o layout ser sempre o mesmo)
+  // Corredores laterais, com abertura no meio
+  for (const x of [-40, 40]) {
+    solid(x, -30, 3, 4, 40, brickTex);
+    solid(x, 30, 3, 4, 40, brickTex);
+  }
+
+  // Pilares do centro
+  for (const [x, z] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
+    solid(x, z, 4, 6, 4, brickTex);
+  }
+
+  // Caixas de cobertura, alvos que somem depois de levar tiros
   const cover = [
-    [-8, -6], [8, 6], [-4, 12], [5, -14],
-    [0, 0], [-12, -20], [12, -22], [-14, 18], [14, 16],
+    [-20, -30], [20, -30], [-20, 30], [20, 30],
+    [-28, 0], [28, 0], [0, -55], [0, 55],
+    [-12, -70], [12, 70], [-60, -20], [60, 20],
+    [-60, 40], [60, -40], [-70, 0], [70, 0],
+    [30, -75], [-30, 75],
   ];
   for (const [x, z] of cover) {
-    addBox(x, z, 2, 2, 2, coverMat, true);
+    solid(x, z, 2, 2, 2, crateTex, 0xffffff, true);
   }
 
-  // Spawns no centro de cada base
   const spawns = {
-    A: { x: 0, z: 45 },
-    B: { x: 0, z: -45 },
+    A: { x: 0, z: 84 },
+    B: { x: 0, z: -84 },
   };
 
   return { colliders, targets, spawns };
