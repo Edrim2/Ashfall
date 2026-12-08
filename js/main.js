@@ -53,7 +53,7 @@ joyZone.addEventListener('touchmove', e => {
     const len = Math.hypot(dx, dy);
     const k = Math.min(len, JOY_RADIUS) / JOY_RADIUS;
     move.x = len ? (dx / len) * k : 0;
-    move.y = len ? -(dy / len) * k : 0;
+    move.y = len ? -(dy / len) * k : 0; // arrastar para cima = andar para frente
   }
 }, { passive: false });
 
@@ -98,7 +98,6 @@ function makeButton(label, right, bottom, color) {
   return btn;
 }
 
-// Tiro (embaixo) e pulo (acima do tiro)
 const fireBtn = makeButton('FIRE', 24, 24, 'rgba(255, 140, 40, 0.45)');
 const jumpBtn = makeButton('JUMP', 24, 124, 'rgba(60, 160, 255, 0.45)');
 
@@ -127,10 +126,9 @@ function loop(now) {
   last = now;
 
   readKeyboard();
-  player.update(dt, move);
+  player.update(dt, move, aim.yaw);
   weapon.update(dt);
 
-  // A câmera acompanha os pés do jogador e sobe junto no pulo
   const eye = player.crouching ? 0.9 : player.eyeHeight;
   camera.position.set(player.position.x, player.position.y + eye, player.position.z);
   camera.rotation.set(aim.pitch, aim.yaw, 0);
