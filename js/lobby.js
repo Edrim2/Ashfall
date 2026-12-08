@@ -2,6 +2,7 @@ import {
   AGENTS, AGENT_LIST, POWERS, POWER_SLOTS, WEAPONS, WEAPON_LIST,
   SKINS, SKIN_LIST, normalizeLoadout, saveLoadout,
 } from './loadout.js';
+import { getSettings, setQuality, setEffects, setRealism, setAnimation } from './settings.js';
 
 function tap(el, fn) {
   el.addEventListener('pointerdown', e => {
@@ -14,6 +15,7 @@ const TYPE_LABEL = {
   smg: 'SMG',
   shotgun: 'ESCOPETA',
   sniper: 'SNIPER',
+  melee: 'CORPO A CORPO',
 };
 
 export class Lobby {
@@ -75,8 +77,41 @@ export class Lobby {
 
         <footer class="lobby-foot">
           <div class="lobby-summary"></div>
+          <button class="cta ghost lobby-set" id="lobby-settings">⚙ CONFIGURAÇÕES</button>
           <button class="cta" id="lobby-start">ENTRAR NA PARTIDA</button>
         </footer>
+      </div>
+
+      <div class="overlay" id="settings-screen">
+        <div class="settings-card">
+          <div class="settings-title">CONFIGURAÇÕES</div>
+
+          <div class="settings-group">
+            <div class="settings-label">QUALIDADE</div>
+            <div class="settings-opts">
+              <button type="button" class="settings-opt${getSettings().graphics.quality === 'low' ? ' on' : ''}" data-quality="low">BAIXO</button>
+              <button type="button" class="settings-opt${getSettings().graphics.quality === 'mid' ? ' on' : ''}" data-quality="mid">MÉDIO</button>
+              <button type="button" class="settings-opt${getSettings().graphics.quality === 'high' ? ' on' : ''}" data-quality="high">ALTO</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label">EFEITOS</div>
+            <button type="button" class="settings-toggle${getSettings().graphics.effects ? ' on' : ''}" data-setting="effects">LIGADO</button>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label">REALISMO</div>
+            <button type="button" class="settings-toggle${getSettings().realism ? ' on' : ''}" data-setting="realism">LIGADO</button>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-label">ANIMAÇÃO</div>
+            <button type="button" class="settings-toggle${getSettings().animation ? ' on' : ''}" data-setting="animation">LIGADO</button>
+          </div>
+
+          <button class="cta" id="settings-close">VOLTAR</button>
+        </div>
       </div>
     `;
     document.body.appendChild(el);
@@ -97,6 +132,9 @@ export class Lobby {
     this.weaponList = el.querySelector('.weapon-list');
     this.skinRow = el.querySelector('.skin-row');
     this.summary = el.querySelector('.lobby-summary');
+    this.settingsBtn = el.querySelector('#lobby-settings');
+    this.settingsEl = document.getElementById('settings-screen');
+    this.settingsClose = this.settingsEl.querySelector('#settings-close');
 
     this.nameInput.value = this.loadout.name;
     this.nameInput.addEventListener('input', () => {
@@ -176,6 +214,28 @@ export class Lobby {
       this.refresh();
       this.save();
     });
+
+    tap(this.settingsBtn, () => this.openSettings());
+
+    tap(this.settingsEl, e => {
+      const btn = e.target.closest('[data-setting], [data-quality]');
+      if (!btn) return;
+      if (btn.dataset.setting) {
+        const key = btn.dataset.setting;
+        const on = key === 'effects' ? getSettings().graphics.effects
+          : key === 'realism' ? getSettings().realism
+          : getSettings().animation;
+        if (key === 'effects') setEffects(!on);
+        else if (key === 'realism') setRealism(!on);
+        else setAnimation(!on);
+        this.refreshSettingsUI();
+      } else {
+        setQuality(btn.dataset.quality);
+        this.refreshSettingsUI();
+      }
+    });
+
+    tap(this.settingsClose, () => this.closeSettings());
   }
 
   save() {
@@ -184,11 +244,34 @@ export class Lobby {
 
   show() {
     this.refresh();
+    this.refreshSettingsUI();
     this.el.classList.add('show');
   }
 
   hide() {
     this.el.classList.remove('show');
+  }
+
+  openSettings() {
+    this.settingsEl.classList.add('show');
+    this.refreshSettingsUI();
+  }
+
+  closeSettings() {
+    this.settingsEl.classList.remove('show');
+  }
+
+  refreshSettingsUI() {
+    const s = getSettings();
+    for (const b of this.settingsEl.querySelectorAll('[data-quality]')) {
+      b.classList.toggle('on', b.dataset.quality === s.graphics.quality);
+    }
+    for (const t of this.settingsEl.querySelectorAll('[data-setting]')) {
+      const key = t.dataset.setting;
+      const on = key === 'effects' ? !!s.graphics.effects : key === 'realism' ? !!s.realism : !!s.animation;
+      t.classList.toggle('on', on);
+      t.textContent = on ? 'LIGADO' : 'DESLIGADO';
+    }
   }
 
   start() {

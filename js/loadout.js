@@ -224,9 +224,29 @@ export const WEAPONS = {
     flash: 0xfff0b0,
     scale: 1.18,
   },
+  kunai: {
+    id: 'kunai',
+    name: 'KUNAI-44',
+    type: 'melee',
+    desc: 'Lâmina curta estilo CS2. Combate corpo a corpo rápido e mortal. Sem munição.',
+    auto: false,
+    damage: 50,
+    headMult: 1.6,
+    rate: 0.75,
+    mag: 12,
+    reserve: 12,
+    reloadTime: 2.2,
+    spread: 0,
+    pellets: 1,
+    kick: 0.015,
+    visual: 0.8,
+    color: 0xff5a1f,
+    flash: 0xffcc66,
+    scale: 0.85,
+  },
 };
 
-export const WEAPON_LIST = ['vandal', 'phantom', 'spectre', 'breach', 'operator'];
+export const WEAPON_LIST = ['vandal', 'phantom', 'spectre', 'breach', 'operator', 'kunai'];
 
 export const SKINS = {
   ember: { name: 'EMBER', color: 0xff7a2d, css: '#ff7a2d' },

@@ -8,6 +8,7 @@ import { HUD } from './hud.js';
 import { Lobby } from './lobby.js';
 import { buildMap } from './map.js';
 import { loadLoadout, normalizeLoadout, AGENTS } from './loadout.js';
+import { loadSettings, applySettings, getSettings } from './settings.js';
 import { input, updateKeyboard, resetInput } from './input.js';
 import { audio } from './audio.js';
 
@@ -32,6 +33,9 @@ const renderer = (() => {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.body.appendChild(renderer.domElement);
+window.__ashfallRenderer = renderer;
+const settings = loadSettings();
+applySettings(settings);
 
 scene.add(new THREE.HemisphereLight(0xa9c1e8, 0x2a2028, 1.05));
 const sun = new THREE.DirectionalLight(0xffbe8a, 0.85);
@@ -84,7 +88,10 @@ const match = {
 let shake = 0;
 let fireHeld = false;
 let currentLoadout = loadLoadout();
-function addShake(v) { shake = Math.min(1.6, shake + v); }
+function addShake(v) {
+  if (!getSettings().animation) return;
+  shake = Math.min(1.6, shake + v);
+}
 
 player.onDamage = (amount, source) => {
   if (source === 'bot') {

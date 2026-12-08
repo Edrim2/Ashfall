@@ -1786,3 +1786,59 @@ button { font-family: inherit; }
 @media (orientation: portrait) {
   #rotate-msg { display: flex; }
 }
+
+/* ---------- Tela de configurações ---------- */
+.settings-card {
+  width: min(420px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  background: rgba(8, 12, 18, 0.96);
+  border: 1px solid var(--line);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings-title {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.34em;
+  color: #fff;
+}
+.settings-group { display: flex; flex-direction: column; gap: 7px; }
+.settings-label {
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: rgba(255, 255, 255, 0.42);
+}
+.settings-opts { display: flex; gap: 8px; }
+.settings-opt {
+  flex: 1;
+  padding: 10px 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+}
+.settings-opt.on { background: rgba(255, 45, 85, 0.2); border-color: var(--red); color: var(--red); }
+.settings-toggle {
+  width: 100%;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  cursor: pointer;
+}
+.settings-toggle.on { background: rgba(24, 224, 200, 0.16); border-color: var(--teal); color: var(--teal); }
+.settings-actions { display: flex; gap: 10px; margin-top: 2px; }
+.settings-actions .cta { flex: 1; }
+
+.lobby-set { flex: none; padding: 12px 22px; font-size: 9px; letter-spacing: 0.2em; }

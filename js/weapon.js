@@ -1,4 +1,5 @@
 import { WEAPONS, SKINS } from './loadout.js';
+import { getSettings, applySettings } from './settings.js';
 
 // Corpo da arma em primeira pessoa: cada tipo tem um modelo próprio,
 // montado com peças simples para rodar leve no celular.
@@ -208,6 +209,15 @@ export class Weapon {
       muzzleZ = -0.79;
       flashSize = 0.10;
 
+    } else if (def.type === 'melee') {
+      // KUNAI: guarda + cabo curto + lâmina curta (estilo CS2)
+      box(m.dark, 0.034, 0.05, 0.055, 0, -0.05, -0.14);
+      box(m.steel, 0.026, 0.032, 0.46, 0, -0.038, -0.40, Math.PI / 2);
+      box(m.accent, 0.016, 0.016, 0.18, 0, -0.05, -0.56, Math.PI / 2);
+      box(m.dark, 0.012, 0.012, 0.26, 0, -0.05, -0.32, Math.PI / 2);
+      muzzleZ = -0.62;
+      flashSize = 0.03;
+
     } else {
       // OPERATOR: cano longo, luneta grande e bipé
       box(m.metal, 0.095, 0.13, 0.38, 0, 0, -0.02);
@@ -320,16 +330,21 @@ export class Weapon {
     this.recoil = Math.max(0, this.recoil - dt * 9);
     this.tilt += ((this.reloading ? 1 : 0) - this.tilt) * Math.min(1, dt * 11);
 
-    const swayX = Math.sin(this.swayT * 1.7) * 0.0045 + Math.sin(this.swayT * 0.63) * 0.002;
-    const swayY = Math.sin(this.swayT * 2.1) * 0.0035 + Math.cos(this.swayT * 0.8) * 0.0015;
-    const lean = this.player.lean || 0;
+    const realism = getSettings().realism;
+    const swayScale = realism ? 1 : 0.35;
+    const fx = getSettings().graphics.effects;
+
+    const swayX = Math.sin(this.swayT * 1.7) * 0.0045 * swayScale + Math.sin(this.swayT * 0.63) * 0.002 * swayScale;
+    const swayY = Math.sin(this.swayT * 2.1) * 0.0035 * swayScale + Math.cos(this.swayT * 0.8) * 0.0015 * swayScale;
+    const lean = realism ? (this.player.lean || 0) : 0;
+    const recoilVis = realism ? this.recoil * 0.12 : 0;
 
     this.gun.position.set(
       this.gunBase.x + swayX,
       this.gunBase.y + swayY + this.recoil * 0.02 - this.tilt * 0.10,
       this.gunBase.z + this.recoil * 0.07 + this.tilt * 0.055
     );
-    this.gun.rotation.x = this.recoil * 0.12 + this.tilt * 0.55;
+    this.gun.rotation.x = recoilVis + (realism ? this.tilt * 0.55 : 0);
     this.gun.rotation.z = -swayX * 2.2 + lean * 0.012;
     this.gun.rotation.y = -0.03;
     this.gun.scale.setScalar(this.def.scale || 1);
@@ -365,8 +380,37 @@ export class Weapon {
     if (!this.player.alive) return;
 
     const def = this.def;
-    const ammo = this.ammo[this.current];
+    const melee = def.type === 'melee';
     const infinite = !!this.player.overdrive;
+    const fx = getSettings().graphics.effects;
+
+    // ---------- KUNAI (estilo CS2): corte corpo a corpo instantâneo ----------
+    if (melee) {
+      this.cooldown = def.rate;
+      const base = new THREE.Vector3(0, 0, -1)
+        .applyEuler(new THREE.Euler(aimPitch, aimYaw, 0, 'YXZ'));
+      const origin = this.camera.position.clone();
+      this.raycaster.set(origin, base);
+      this.raycaster.far = 3;
+      const hits = this.raycaster.intersectObjects(this.getMeleeTargets(), false);
+      const end = hits.length ? hits[0].point.clone() : origin.clone().addScaledVector(base, 3);
+      if (fx) this.drawTrace(origin, end);
+      if (hits.length) {
+        const hit = hits[0];
+        const bot = hit.object.userData.bot;
+        if (bot) {
+          const head = hit.object.userData.part === 'head';
+          let dmg = def.damage * (head ? def.headMult : 1);
+          if (infinite) dmg *= 1.5;
+          const killed = bot.takeDamage(dmg, true);
+          if (killed && this.onKill) this.onKill(bot, head);
+          this.audio.hit(head);
+        }
+      }
+      return;
+    }
+
+    const ammo = this.ammo[this.current];
 
     if (!ammo || (ammo.mag <= 0 && !infinite)) {
       this.cooldown = 0.3;
@@ -379,7 +423,7 @@ export class Weapon {
     if (!infinite) ammo.mag--;
 
     this.recoil = Math.min(4, this.recoil + def.visual);
-    this.flash.visible = true;
+    if (fx) this.flash.visible = true;
     this.flashTimer = 0.05;
     this.audioShot();
 
@@ -431,13 +475,20 @@ export class Weapon {
         }
       }
 
-      this.drawTrace(from, end);
+      if (fx) this.drawTrace(from, end);
     }
 
     if (hitBot) {
       this.audio.hit(hitHead);
       if (this.hud) this.hud.hitmarker(hitHead);
     }
+  }
+
+  getMeleeTargets() {
+    const bots = this.getBotMeshes ? this.getBotMeshes() : [];
+    const crates = this.targets.filter(t => t.parent);
+    const walls = this.getWalls().filter(w => w.parent && !crates.includes(w));
+    return bots.concat(crates, walls);
   }
 
   destroyTarget(target) {
