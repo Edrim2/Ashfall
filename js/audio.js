@@ -156,6 +156,14 @@ export const audio = {
       noise(0.22, 0.9, 650, 'lowpass', 0.6);
       tone(140, 0.22, 'sine', 0.7, 35);
       noise(0.08, 0.5, 2400, 'highpass', 0.7);
+    } else if (weapon === 'sniper') {
+      noise(0.3, 1, 420, 'lowpass', 0.5);
+      tone(90, 0.32, 'sine', 0.8, 28);
+      tone(180, 0.18, 'square', 0.22, 45);
+      noise(0.1, 0.5, 2600, 'highpass', 0.6);
+    } else if (weapon === 'smg') {
+      noise(0.075, 0.62, 1500);
+      tone(180, 0.07, 'square', 0.35, 60);
     } else {
       noise(0.11, 0.85, 1200);
       tone(150, 0.1, 'sine', 0.55, 40);
@@ -261,6 +269,12 @@ export const audio = {
   ultEnd() {
     tone(660, 0.3, 'triangle', 0.14, 220);
     noise(0.25, 0.15, 500, 'lowpass', 0.6);
+  },
+
+  explosion() {
+    noise(0.34, 0.6, 380, 'lowpass', 0.5);
+    tone(70, 0.34, 'sine', 0.5, 30);
+    noise(0.12, 0.4, 2000, 'highpass', 0.6);
   },
 
   win() {

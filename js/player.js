@@ -56,6 +56,17 @@ export class Player {
     }
   }
 
+  // Aplica os atributos do personagem escolhido no lobby.
+  applyAgent(agent) {
+    const mods = (agent && agent.mods) || {};
+    this.baseSpeed = 6.9 * (mods.speed || 1);
+    this.maxSpeed = this.baseSpeed;
+    this.maxHealth = mods.health || 100;
+    this.health = this.maxHealth;
+    this.reloadMod = mods.reload || 1;
+    this.slideCooldown = 0;
+  }
+
   get eyeY() {
     if (this.slideTime > 0) return this.slideEye;
     return this.crouching ? this.crouchEye : this.eyeHeight;

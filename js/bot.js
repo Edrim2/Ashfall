@@ -22,6 +22,7 @@ export class Bot {
     this.avoidDir = this.strafeDir;
     this.avoidTimer = 0;
     this.flash = 0;
+    this.blindTimer = 0;
     this.muzzleTimer = 0;
     this.tracers = [];
     this.hitMeshes = [];
@@ -103,6 +104,7 @@ export class Bot {
     this.health = this.maxHealth;
     this.alive = true;
     this.flash = 0;
+    this.blindTimer = 0;
     this.setFlash(false);
     this.shootTimer = 0.8 + Math.random() * 1.2;
     this.strafeTimer = 1 + Math.random() * 2;
@@ -138,6 +140,7 @@ export class Bot {
       this.setFlash(true);
       if (this.flash <= 0) this.setFlash(false);
     }
+    if (this.blindTimer > 0) this.blindTimer = Math.max(0, this.blindTimer - dt);
 
     this.marker.rotation.y += dt * 2.4;
 
@@ -207,7 +210,7 @@ export class Bot {
 
     // ---------- Tiro ----------
     this.shootTimer -= dt;
-    if (los && dist < 48 && this.shootTimer <= 0) {
+    if (los && dist < 48 && this.shootTimer <= 0 && this.blindTimer <= 0) {
       this.shootTimer = 0.85 + Math.random() * 0.7;
       this.fire(player, dist);
     }

@@ -12,8 +12,8 @@ export const input = {
   crouchRequested: false,
   reloadRequested: false,
   switchRequested: false,
-  dashRequested: false,
-  smokeRequested: false,
+  power1Requested: false,
+  power2Requested: false,
   ultRequested: false,
 };
 
@@ -60,8 +60,8 @@ function onDown(id, x, y, target) {
       case 'crouch': input.crouchRequested = true; break;
       case 'reload': input.reloadRequested = true; break;
       case 'switch': input.switchRequested = true; break;
-      case 'dash': input.dashRequested = true; break;
-      case 'smoke': input.smokeRequested = true; break;
+      case 'power1': case 'dash': input.power1Requested = true; break;
+      case 'power2': case 'smoke': input.power2Requested = true; break;
       case 'ult': input.ultRequested = true; break;
     }
     refreshFiring();
@@ -127,8 +127,8 @@ export function resetInput() {
   input.crouchRequested = false;
   input.reloadRequested = false;
   input.switchRequested = false;
-  input.dashRequested = false;
-  input.smokeRequested = false;
+  input.power1Requested = false;
+  input.power2Requested = false;
   input.ultRequested = false;
   joyBase.style.display = 'none';
   refreshFiring();
@@ -143,26 +143,34 @@ export function updateKeyboard() {
 }
 
 window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   const k = e.key.toLowerCase();
   const repeat = !!keys[k];
   keys[k] = true;
   if (e.key === ' ') input.jumpRequested = true;
   if (k === 'c') input.crouchRequested = true;
   if (k === 'r') input.reloadRequested = true;
-  if (k === '1' || k === '2' || k === 'q') input.switchRequested = true;
+  if (k === '1' || k === '2') input.switchRequested = true;
   if (repeat) return;
-  if (k === 'shift') input.dashRequested = true;
-  if (k === 'g' || k === 'e') input.smokeRequested = true;
+  if (k === 'q' || k === 'shift') input.power1Requested = true;
+  if (k === 'e' || k === 'g') input.power2Requested = true;
   if (k === 'x') input.ultRequested = true;
 });
 window.addEventListener('keyup', e => (keys[e.key.toLowerCase()] = false));
 
+// No lobby, deixa o navegador cuidar dos toques (botões, digitar o nome, rolar)
+function uiTarget(target) {
+  return !!(target && target.closest && target.closest('input, textarea, select, .overlay'));
+}
+
 window.addEventListener('touchstart', e => {
+  if (uiTarget(e.target)) return;
   e.preventDefault();
   for (const t of e.changedTouches) onDown(t.identifier, t.clientX, t.clientY, t.target);
 }, { passive: false });
 
 window.addEventListener('touchmove', e => {
+  if (uiTarget(e.target)) return;
   e.preventDefault();
   for (const t of e.changedTouches) onMove(t.identifier, t.clientX, t.clientY);
 }, { passive: false });

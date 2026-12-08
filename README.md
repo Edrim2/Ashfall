@@ -6,21 +6,55 @@ FPS mobile de navegador inspirado em **Valorant × Free Fire**. Roda em Three.js
 
 ## O que tem no jogo
 
-- **Partida:** primeiro a **15 abates** vence. Você tem **5 vidas**; na quinta morte, derrota.
+### Lobby estilo Free Fire
+Antes de entrar na partida, o lobby de tela cheia deixa você montar o seu agente:
+
+- **3 personagens** com atributos e passivas diferentes:
+  - **KAI** (duelista) — mais velocidade, dash recarrega 20% mais rápido.
+  - **VEX** (controladora) — mais vida, fumaça dura 40% mais.
+  - **ORION** (sentinela) — muita vida e recarga de arma 15% mais rápida.
+- **3 slots de poder** (`Q`, `E`, `X`) com troca livre entre as opções.
+- **Arsenal** com arma primária + secundária e **5 skins** de cor.
+- Nome de operador editável e tudo salvo no `localStorage` do celular.
+
+### Partida
+- **Primeiro a 15 abates vence.** Você tem **5 vidas**; na quinta morte, derrota.
 - **5 bots** com IA: perseguem, desviam de paredes, atiram com chance de acerto por distância e morrem com **headshot** (dano extra).
 - **Zona que fecha** (estilo battle royale): aviso aos 10 s, dois fechamentos e dano de tempestade para quem ficar fora.
-- **Duas armas:**
-  - `VANDAL-9` — fuzil automático, 30 balas, 27 de dano (2,6× na cabeça).
-  - `BREACH-12` — escopeta semiautomática, 8 chumbos por tiro, letal de perto.
+- **Mapa novo inspirado no Valorant:** dois sites (**A** e **B**), meio com portas e pilares, corredores longos, conectores, caixas de cobertura e marcações neon das bases.
 - **Vida, munição, recarga, troca de arma, agachar, pular**, regeneração lenta depois de 6 s sem levar dano e 2,5 s de invulnerabilidade ao renascer.
-- **Movimento rápido estilo Valorant:** aceleração/parada na hora (counter-strafe), **dash** com duas cargas, **escorregada** ao agachar correndo, balanço de câmera, inclinação ao andar de lado e FOV que abre na velocidade.
-- **Poderes com botões próprios:**
-  - `DASH` — arranque curto na direção do movimento (2 cargas, recarrega em 5,5 s).
-  - `FUMAÇA` — cortina que bloqueia a visão dos bots por 8 s (2 cargas, recarga de 12 s).
-  - `ULT` — **OVERDRIVE** por 9 s: munição infinita, cadência maior e +50% de dano. Carrega com 4 abates.
-- **Som sintetizado** (WebAudio): tiros, tiros inimigos com distância, passos, pulo, pouso, dash, escorregada, fumaça, recarga, hitmarker, headshot, abate, dano, morte, zona, ultimate, vitória/derrota e ambiente.
-- HUD com vida, munição, placar, inimigos vivos, killfeed, mira dinâmica, hitmarker, aviso de zona, cargas das habilidades e telas de início/vitória/derrota/pausa.
-- Pausa automática ao trocar de app ou perder o foco.
+- **Movimento rápido estilo Valorant:** aceleração/parada na hora (counter-strafe), dash, escorregada ao agachar correndo, balanço de câmera, inclinação ao andar de lado e FOV que abre na velocidade.
+
+### Poderes (escolhidos no lobby)
+**Slot Q — mobilidade**
+- `DASH` — arranque curto na direção do movimento. 2 cargas.
+- `IMPULSO` — salto alto para frente. 2 cargas.
+
+**Slot E — utilitário**
+- `FUMAÇA` — cortina que bloqueia a visão dos bots por 8 s. 2 cargas.
+- `FLASH` — deixa os bots sem mira por 2,5 s. 2 cargas.
+- `BARREIRA` — parede de energia por 12 s que corta a visão. 1 carga.
+
+**Slot X — ultimate**
+- `OVERDRIVE` — 9 s de munição infinita, cadência maior e +50% de dano.
+- `BOMBARDEIO` — explosivos caem por 4 s na área mirada.
+- `ÉGIDE` — cura total e 8 s de imunidade a dano.
+
+Cada ultimate carrega com abates e o anel do botão mostra o progresso.
+
+### Armas
+- `VANDAL-9` — fuzil automático equilibrado.
+- `PHANTOM-X` — cadência alta e recuo baixo.
+- `SPECTRE-9` — SMG leve com reserva grande.
+- `BREACH-12` — escopeta de 8 chumbos, letal de perto.
+- `OPERATOR` — sniper de precisão extrema.
+
+Você leva **duas** para a partida (primária + secundária) e troca durante o combate.
+
+### Interface e som
+- HUD com vida, munição, placar, inimigos vivos, killfeed, mira dinâmica, hitmarker, aviso de zona e **três botões de poder grandes com anel de recarga, ícone e contador**.
+- **Som sintetizado** (WebAudio): tiros por tipo de arma, tiros inimigos com distância, passos, pulo, pouso, dash, escorregada, fumaça, recarga, hitmarker, headshot, abate, dano, morte, zona, ultimate, explosões, vitória/derrota e ambiente.
+- Telas de fim de partida com **JOGAR DE NOVO** e **LOBBY**, além de pausa automática ao trocar de app.
 
 ## Controles
 
@@ -33,10 +67,10 @@ FPS mobile de navegador inspirado em **Valorant × Free Fire**. Roda em Three.js
 | Agachar | Botão **AGACHAR** | `C` |
 | Escorregar | **AGACHAR** correndo | `C` correndo |
 | Recarregar | Botão **RECARGA** | `R` |
-| Trocar arma | Botão **TROCAR** | `Q` / `1` / `2` |
-| Dash | Botão **DASH** | `Shift` |
-| Fumaça | Botão **FUMAÇA** | `G` / `E` |
-| Ultimate | Botão **ULT** | `X` |
+| Trocar arma | Botão **TROCAR** | `1` / `2` |
+| Poder Q | Botão **Q** | `Q` / `Shift` |
+| Poder E | Botão **E** | `E` / `G` |
+| Ultimate X | Botão **X** | `X` |
 
 O som só liga depois do primeiro toque (regra dos navegadores móveis); o botão **ENTRAR NA PARTIDA** já ativa o áudio e o ambiente.
 
@@ -54,7 +88,7 @@ python3 -m http.server 8080
 
 Three.js vem por CDN (`cdnjs`), então precisa de internet na primeira carga.
 
-Para depurar no console do navegador, abra com `?debug` na URL. Isso expõe `window.__ashfall` com jogador, bots, arma, mira, partida, zona e habilidades.
+Para depurar no console do navegador, abra com `?debug` na URL. Isso expõe `window.__ashfall` com jogador, bots, arma, mira, partida, zona, habilidades, lobby e o atalho `spawn(loadout)`.
 
 ## Deploy
 
@@ -64,16 +98,18 @@ O workflow `.github/workflows/deploy.yml` usa as ações oficiais do GitHub Page
 
 ```
 index.html          tela, loading, scripts
-css/style.css       HUD, botões, telas e animações
+css/style.css       HUD, lobby, botões, telas e animações
 js/main.js          cena, loop, regras da partida
+js/loadout.js       personagens, poderes, armas, skins e persistência
+js/lobby.js         interface do lobby (agente, poderes, arsenal)
 js/player.js        movimento, dash, slide, colisão (inclusive em cima de caixas), vida
 js/aim.js           mira por arrasto + recuo que recupera
 js/input.js         roteador de toques/mouse/teclado
 js/weapon.js        armas, munição, recarga, tiros, headshot e overdrive
 js/bot.js           IA, modelo, tiro, dano e renascimento
-js/abilities.js     dash, fumaça que bloqueia a visão e ultimate
+js/abilities.js     poderes por slot (Q/E/X): dash, impulso, fumaça, flash, barreira, ultimates
 js/zone.js          zona que fecha e dano fora dela
 js/hud.js           interface e telas
 js/audio.js         sons sintetizados com WebAudio
-js/map.js           mapa, caixas, alvos e pontos de spawn
+js/map.js           mapa inspirado no Valorant, caixas, alvos e pontos de spawn
 ```

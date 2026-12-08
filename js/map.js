@@ -1,3 +1,6 @@
+// Mapa inspirado nos cenários do Valorant: dois sites (A e B), meio com
+// portas, corredores longos e salas de spawn. Tudo em blocos, leve para celular.
+
 function makeTexture(size, draw, repeat = 1) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -9,17 +12,47 @@ function makeTexture(size, draw, repeat = 1) {
   return t;
 }
 
-const floorTex = makeTexture(256, (g, s) => {
-  g.fillStyle = '#5d6360';
+const floorTex = makeTexture(512, (g, s) => {
+  g.fillStyle = '#242b33';
   g.fillRect(0, 0, s, s);
-  for (let i = 0; i < 700; i++) {
-    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.18})`;
+  const cell = s / 8;
+  g.strokeStyle = 'rgba(140, 165, 180, 0.13)';
+  g.lineWidth = 2;
+  for (let i = 0; i <= 8; i++) {
+    g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, s); g.stroke();
+    g.beginPath(); g.moveTo(0, i * cell); g.lineTo(s, i * cell); g.stroke();
+  }
+  for (let i = 0; i < 520; i++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.16})`;
     g.fillRect(Math.random() * s, Math.random() * s, 3, 3);
   }
-  g.strokeStyle = '#3c4140';
-  g.lineWidth = 4;
+}, 26);
+
+const wallTex = makeTexture(256, (g, s) => {
+  g.fillStyle = '#c4b299';
+  g.fillRect(0, 0, s, s);
+  g.fillStyle = 'rgba(0,0,0,0.06)';
+  for (let y = 0; y < s; y += 64) g.fillRect(0, y, s, 2);
+  g.strokeStyle = 'rgba(84, 68, 52, 0.22)';
+  g.lineWidth = 3;
   g.strokeRect(0, 0, s, s);
-}, 40);
+  for (let i = 0; i < 240; i++) {
+    g.fillStyle = `rgba(80,62,44,${Math.random() * 0.09})`;
+    g.fillRect(Math.random() * s, Math.random() * s, 7, 4);
+  }
+}, 1);
+
+const darkTex = makeTexture(256, (g, s) => {
+  g.fillStyle = '#38424d';
+  g.fillRect(0, 0, s, s);
+  g.strokeStyle = 'rgba(0,0,0,0.35)';
+  g.lineWidth = 2;
+  for (let y = 0; y < s; y += 32) {
+    g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
+  }
+  g.fillStyle = 'rgba(255,255,255,0.07)';
+  for (let i = 0; i < 60; i++) g.fillRect(Math.random() * s, Math.random() * s, 2, 2);
+}, 1);
 
 const crateTex = makeTexture(128, (g, s) => {
   g.fillStyle = '#8a6a4a';
@@ -32,44 +65,45 @@ const crateTex = makeTexture(128, (g, s) => {
   g.strokeRect(4, 4, s - 8, s - 8);
   g.fillStyle = '#2e2418';
   [[10, 10], [s - 14, 10], [10, s - 14], [s - 14, s - 14]].forEach(([x, y]) => g.fillRect(x, y, 4, 4));
-});
+}, 1);
 
-const brickTex = makeTexture(128, (g, s) => {
-  g.fillStyle = '#9a7a5a';
-  g.fillRect(0, 0, s, s);
-  g.strokeStyle = '#6e5238';
-  g.lineWidth = 3;
-  for (let y = 0; y <= s; y += 32) {
-    g.beginPath(); g.moveTo(0, y); g.lineTo(s, y); g.stroke();
-    const off = (y / 32) % 2 ? 0 : 32;
-    for (let x = off; x <= s; x += 64) {
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke();
-    }
-  }
-});
-
-// Cada caixa ganha uma cópia da textura com repetição proporcional ao tamanho
-function boxMat(tex, w, h, d, tint = 0xffffff) {
-  const t = tex.clone();
-  t.repeat.set(Math.max(w, d) / 3, h / 3);
-  t.needsUpdate = true;
-  return new THREE.MeshLambertMaterial({ map: t, color: tint });
+function letterTexture(letter, color) {
+  return makeTexture(128, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    g.fillStyle = color;
+    g.globalAlpha = 0.5;
+    g.font = 'italic 900 96px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(letter, s / 2, s / 2 + 4);
+  }, 1);
 }
 
 export function buildMap(scene) {
   const colliders = [];
   const targets = [];
+  const decor = new THREE.Group();
+  scene.add(decor);
 
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
-    new THREE.MeshLambertMaterial({ map: floorTex })
-  );
+  const MAT = {
+    floor: new THREE.MeshLambertMaterial({ map: floorTex }),
+    wall: new THREE.MeshLambertMaterial({ map: wallTex, color: 0xcbbba4 }),
+    wallDark: new THREE.MeshLambertMaterial({ map: wallTex, color: 0x9e917f }),
+    dark: new THREE.MeshLambertMaterial({ map: darkTex, color: 0x7d8894 }),
+    crate: new THREE.MeshLambertMaterial({ map: crateTex, color: 0xffffff }),
+    low: new THREE.MeshLambertMaterial({ map: darkTex, color: 0x8a9199 }),
+    teal: new THREE.MeshBasicMaterial({ color: 0x18e0c8 }),
+    red: new THREE.MeshBasicMaterial({ color: 0xff2d55 }),
+    amber: new THREE.MeshBasicMaterial({ color: 0xffb45a }),
+  };
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), MAT.floor);
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  // Caixa sólida. Se isTarget, também pode ser atingida
-  function solid(x, z, w, h, d, tex, tint = 0xffffff, isTarget = false) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat(tex, w, h, d, tint));
+  // Caixa sólida. Se isTarget, também pode ser destruída a tiros.
+  function solid(x, z, w, h, d, mat = MAT.wall, isTarget = false) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, h / 2, z);
     scene.add(mesh);
     colliders.push(mesh);
@@ -80,73 +114,200 @@ export function buildMap(scene) {
     return mesh;
   }
 
-  // Base com piso colorido, muro com entrada no centro e duas caixas de cobertura
-  function buildBase(cz, dir, tint) {
-    const platform = new THREE.Mesh(
-      new THREE.BoxGeometry(20, 0.2, 20),
-      new THREE.MeshLambertMaterial({ color: tint })
+  function addWall(x, z, w, d, h = 5, mat = MAT.wall) {
+    return solid(x, z, w, h, d, mat);
+  }
+
+  function crate(x, z, s = 2.2) {
+    return solid(x, z, s, s, s, MAT.crate, true);
+  }
+
+  function low(x, z, w, d, h = 1.25) {
+    return solid(x, z, w, h, d, MAT.low);
+  }
+
+  function platform(x, z, w, d, color) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 0.16, d),
+      new THREE.MeshLambertMaterial({ color })
     );
-    platform.position.set(0, 0.1, cz);
-    scene.add(platform);
-
-    const front = cz + dir * 10; // muro voltado para o centro
-    const back = cz - dir * 10;
-    solid(-6.5, front, 7, 4, 1.5, brickTex);  // frente, esquerda
-    solid(6.5, front, 7, 4, 1.5, brickTex);   // frente, direita (entrada no meio)
-    solid(0, back, 20, 4, 1.5, brickTex);     // trás
-    solid(-10, cz, 1.5, 4, 20, brickTex);     // lateral esquerda
-    solid(10, cz, 1.5, 4, 20, brickTex);      // lateral direita
-    solid(-4, cz, 2, 2.2, 2, crateTex, 0xffffff, true);
-    solid(4, cz, 2, 2.2, 2, crateTex, 0xffffff, true);
+    m.position.set(x, 0.08, z);
+    decor.add(m);
   }
 
-  buildBase(80, -1, 0x3f6fa8);   // base A (azul), sul
-  buildBase(-80, 1, 0xa84a3f);   // base B (vermelha), norte
-
-  // Muro externo para o jogador não sair do mapa
-  solid(0, 120, 240, 8, 2, brickTex);
-  solid(0, -120, 240, 8, 2, brickTex);
-  solid(120, 0, 2, 8, 240, brickTex);
-  solid(-120, 0, 2, 8, 240, brickTex);
-
-  // Corredores laterais, com abertura no meio
-  for (const x of [-40, 40]) {
-    solid(x, -30, 3, 4, 40, brickTex);
-    solid(x, 30, 3, 4, 40, brickTex);
+  function strip(x, z, w, d, mat, y = 4.2) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), mat);
+    m.position.set(x, y, z);
+    decor.add(m);
+    return m;
   }
 
-  // Pilares do centro
-  for (const [x, z] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
-    solid(x, z, 4, 6, 4, brickTex);
+  function siteMarker(x, z, mat, color, letter) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.7, 3.1, 48),
+      new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false,
+      })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.1, z);
+    decor.add(ring);
+
+    const letterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.6, 3.6),
+      new THREE.MeshBasicMaterial({
+        map: letterTexture(letter, `#${color.toString(16).padStart(6, '0')}`),
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    letterMesh.rotation.x = -Math.PI / 2;
+    letterMesh.position.set(x, 0.12, z);
+    decor.add(letterMesh);
+
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 1.15, 15, 12, 1, true),
+      new THREE.MeshBasicMaterial({
+        color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false,
+      })
+    );
+    beam.position.set(x, 7.5, z);
+    decor.add(beam);
   }
 
-  // Caixas de cobertura, alvos que somem depois de levar tiros
+  // ---------- Limites ----------
+  addWall(0, 70, 142, 2, 9, MAT.wallDark);
+  addWall(0, -70, 142, 2, 9, MAT.wallDark);
+  addWall(70, 0, 2, 142, 9, MAT.wallDark);
+  addWall(-70, 0, 2, 142, 9, MAT.wallDark);
+
+  // ---------- Spawn atacante (sul) ----------
+  platform(0, 57, 25, 25, 0x163a38);
+  addWall(-24, 57, 2, 26, 5);
+  addWall(24, 57, 2, 26, 5);
+  addWall(-19, 44, 10, 2, 4);
+  addWall(19, 44, 10, 2, 4);
+  strip(0, 43.2, 10, 0.3, MAT.teal, 3.1);
+  siteMarker(0, 57, MAT.teal, 0x18e0c8, 'S');
+
+  // ---------- Spawn defensor (norte) ----------
+  platform(0, -57, 25, 25, 0x3a1520);
+  addWall(-24, -57, 2, 26, 5);
+  addWall(24, -57, 2, 26, 5);
+  addWall(-19, -44, 10, 2, 4);
+  addWall(19, -44, 10, 2, 4);
+  strip(0, -43.2, 10, 0.3, MAT.red, 3.1);
+
+  // ---------- Corredores longos (laterais) ----------
+  addWall(-60, 8, 2, 64, 5);
+  addWall(-60, -44, 2, 16, 5);
+  addWall(60, 8, 2, 64, 5);
+  addWall(60, -44, 2, 16, 5);
+
+  // ---------- Site A ----------
+  platform(-44, -36, 32, 32, 0x12363b);
+  addWall(-44, -52, 32, 2, 6);
+  addWall(-54, -20, 12, 2, 5);
+  addWall(-34, -20, 12, 2, 5);
+  addWall(-28, -46, 2, 12, 5);
+  addWall(-28, -24, 2, 8, 5);
+  strip(-44, -51, 30, 0.35, MAT.teal, 5.6);
+  strip(-27.2, -34, 0.3, 18, MAT.teal, 4.2);
+  siteMarker(-44, -36, MAT.teal, 0x18e0c8, 'A');
+  crate(-53, -45);
+  crate(-35, -45);
+  crate(-53, -27);
+  crate(-35, -27);
+  crate(-44, -47.5);
+
+  // ---------- Site B ----------
+  platform(44, -36, 32, 32, 0x3b121c);
+  addWall(44, -52, 32, 2, 6);
+  addWall(54, -20, 12, 2, 5);
+  addWall(34, -20, 12, 2, 5);
+  addWall(28, -46, 2, 12, 5);
+  addWall(28, -24, 2, 8, 5);
+  strip(44, -51, 30, 0.35, MAT.red, 5.6);
+  strip(27.2, -34, 0.3, 18, MAT.red, 4.2);
+  siteMarker(44, -36, MAT.red, 0xff2d55, 'B');
+  crate(53, -45);
+  crate(35, -45);
+  crate(53, -27);
+  crate(35, -27);
+  crate(44, -47.5);
+
+  // ---------- Conectores meio -> sites ----------
+  addWall(-20, -40, 16, 2, 4);
+  addWall(-20, -28, 16, 2, 4);
+  addWall(20, -40, 16, 2, 4);
+  addWall(20, -28, 16, 2, 4);
+
+  // ---------- Meio ----------
+  addWall(-12, 27, 2, 14, 4);
+  addWall(-12, 3, 2, 14, 4);
+  addWall(12, 27, 2, 14, 4);
+  addWall(12, 3, 2, 14, 4);
+  strip(-12, 20.2, 0.35, 12, MAT.amber, 3.2);
+  strip(12, 20.2, 0.35, 12, MAT.amber, 3.2);
+  strip(-12, -3.2, 0.35, 12, MAT.amber, 3.2);
+  strip(12, -3.2, 0.35, 12, MAT.amber, 3.2);
+
+  addWall(-5, -13, 3, 3, 5, MAT.wallDark);
+  addWall(5, -13, 3, 3, 5, MAT.wallDark);
+  crate(0, 15);
+  crate(-7, 26);
+  crate(7, 26);
+  crate(0, -20);
+  low(-8, 5.5, 6, 1.4);
+  low(8, 5.5, 6, 1.4);
+
+  // ---------- Coberturas do mapa ----------
   const cover = [
-    [-20, -30], [20, -30], [-20, 30], [20, 30],
-    [-28, 0], [28, 0], [0, -55], [0, 55],
-    [-12, -70], [12, 70], [-60, -20], [60, 20],
-    [-60, 40], [60, -40], [-70, 0], [70, 0],
-    [30, -75], [-30, 75],
+    [-64, 30], [-64, 8], [-64, -14], [64, 30], [64, 8], [64, -14],
+    [-36, 34], [36, 34], [-36, 18], [36, 18],
+    [-36, -12], [36, -12], [-50, 12], [50, 12],
+    [-16, 34], [16, 34], [-16, -34], [16, -34],
   ];
-  for (const [x, z] of cover) {
-    solid(x, z, 2, 2, 2, crateTex, 0xffffff, true);
+  for (const [x, z] of cover) crate(x, z);
+
+  // Coberturas baixas nos acessos aos sites
+  low(-48, -18, 8, 1.3);
+  low(48, -18, 8, 1.3);
+  low(-44, 34, 10, 1.3);
+  low(44, 34, 10, 1.3);
+
+  // Detalhes de luz no meio e nos corredores
+  for (const [x, z, mat] of [
+    [-12, 15, MAT.amber], [12, 15, MAT.amber],
+    [-60, 20, MAT.teal], [60, 20, MAT.red],
+    [-60, -20, MAT.teal], [60, -20, MAT.red],
+  ]) {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.5), mat);
+    lamp.position.set(x, 3.4, z);
+    decor.add(lamp);
+    const light = new THREE.PointLight(
+      mat === MAT.teal ? 0x18e0c8 : mat === MAT.red ? 0xff2d55 : 0xffb45a,
+      0.55, 14, 2
+    );
+    light.position.set(x, 3.2, z);
+    decor.add(light);
   }
 
   const spawns = {
-    A: { x: 0, z: 48 },
-    B: { x: 0, z: -84 },
+    A: { x: 0, z: 57 },
+    B: { x: 0, z: -57 },
   };
 
-  // Pontos de nascimento dos bots espalhados pelo mapa
+  // Pontos de nascimento dos bots espalhados pelas áreas abertas do mapa
   const botSpawns = [
-    { x: -70, z: -70 }, { x: 70, z: -70 },
-    { x: -70, z: 70 }, { x: 70, z: 70 },
-    { x: 0, z: -102 }, { x: 0, z: 102 },
-    { x: -100, z: 0 }, { x: 100, z: 0 },
-    { x: -36, z: 0 }, { x: 36, z: 0 },
-    { x: 0, z: -36 }, { x: 0, z: 36 },
-    { x: -55, z: 45 }, { x: 55, z: 45 },
-    { x: -55, z: -45 }, { x: 55, z: -45 },
+    { x: -44, z: -36 }, { x: 44, z: -36 },
+    { x: -20, z: -34 }, { x: 20, z: -34 },
+    { x: -64, z: 20 }, { x: 64, z: 20 },
+    { x: -64, z: -10 }, { x: 64, z: -10 },
+    { x: 0, z: 0 }, { x: 0, z: 26 }, { x: 0, z: -48 },
+    { x: -20, z: 34 }, { x: 20, z: 34 },
+    { x: -36, z: 8 }, { x: 36, z: 8 },
+    { x: -44, z: -12 }, { x: 44, z: -12 },
   ];
 
   return { colliders, targets, spawns, botSpawns };

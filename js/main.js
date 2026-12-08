@@ -5,14 +5,16 @@ import { Bot } from './bot.js';
 import { Zone } from './zone.js';
 import { Abilities } from './abilities.js';
 import { HUD } from './hud.js';
+import { Lobby } from './lobby.js';
 import { buildMap } from './map.js';
+import { loadLoadout, normalizeLoadout, AGENTS } from './loadout.js';
 import { input, updateKeyboard, resetInput } from './input.js';
 import { audio } from './audio.js';
 
 // ---------- Cena ----------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1117);
-scene.fog = new THREE.Fog(0x0d1117, 55, 235);
+scene.fog = new THREE.Fog(0x0d1117, 45, 190);
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 500);
 camera.rotation.order = 'YXZ';
@@ -38,11 +40,14 @@ scene.add(sun);
 
 // Luzes das bases dão o ar "Valorant" de time azul x time vermelho
 const blueLight = new THREE.PointLight(0x3f8cff, 1.1, 85, 2);
-blueLight.position.set(0, 7, 80);
+blueLight.position.set(-44, 8, -36);
 scene.add(blueLight);
 const redLight = new THREE.PointLight(0xff2d55, 1.1, 85, 2);
-redLight.position.set(0, 7, -80);
+redLight.position.set(44, 8, -36);
 scene.add(redLight);
+const midLight = new THREE.PointLight(0xffb45a, 0.7, 60, 2);
+midLight.position.set(0, 9, 12);
+scene.add(midLight);
 
 // ---------- Mapa, jogador e interface ----------
 const { colliders, targets, spawns, botSpawns } = buildMap(scene);
@@ -78,6 +83,7 @@ const match = {
 
 let shake = 0;
 let fireHeld = false;
+let currentLoadout = loadLoadout();
 function addShake(v) { shake = Math.min(1.6, shake + v); }
 
 player.onDamage = (amount, source) => {
@@ -101,6 +107,7 @@ const weapon = new Weapon({
     for (const b of bots) if (b.alive) out.push(...b.hitMeshes);
     return out;
   },
+  getWalls: () => colliders,
   onTargetDestroyed: mesh => {
     const i = colliders.indexOf(mesh);
     if (i >= 0) colliders.splice(i, 1);
@@ -111,7 +118,23 @@ const weapon = new Weapon({
   },
 });
 
-const abilities = new Abilities({ scene, player, bots, colliders, audio, hud });
+const abilities = new Abilities({ scene, player, bots, colliders, audio, hud, loadout: currentLoadout });
+
+function applyLoadout(l) {
+  const agent = AGENTS[l.agent] || AGENTS.kai;
+  player.applyAgent(agent);
+  weapon.setLoadout(l.weapons, l.skin, agent.mods.reload || 1);
+  abilities.setLoadout({ powers: l.powers, agentMods: agent.mods });
+  hud.setOperator(agent);
+  hud.setHealth(player.health);
+}
+
+applyLoadout(currentLoadout);
+
+const lobby = new Lobby({
+  loadout: currentLoadout,
+  onStart: loadout => startMatch(loadout),
+});
 
 hud.setScore(0, match.targetKills);
 hud.setAlive(BOT_COUNT);
@@ -119,7 +142,10 @@ hud.setHealth(player.health);
 
 // Gancho de desenvolvimento: só aparece com ?debug na URL
 if (window.location && window.location.search.includes('debug')) {
-  window.__ashfall = { player, bots, weapon, aim, match, zone, hud, input, abilities, audio };
+  window.__ashfall = {
+    player, bots, weapon, aim, match, zone, hud, input, abilities, audio, lobby,
+    spawn: (loadout) => startMatch(normalizeLoadout(loadout)),
+  };
 }
 
 // ---------- Nascimento e fim ----------
@@ -206,7 +232,9 @@ function resetMatch() {
   hud.setAlive(bots.filter(b => b.alive).length);
 }
 
-function startMatch() {
+function startMatch(newLoadout) {
+  if (newLoadout) currentLoadout = normalizeLoadout(newLoadout);
+  applyLoadout(currentLoadout);
   resetInput();
   resetMatch();
   aim.pitch = 0;
@@ -215,6 +243,7 @@ function startMatch() {
   shake = 0;
   fireHeld = false;
   camEye = player.eyeHeight;
+  lobby.hide();
   hud.hideStart();
   hud.hideEnd();
   hud.hidePause();
@@ -224,6 +253,17 @@ function startMatch() {
   audio.ui();
 }
 
+function openLobby() {
+  match.state = 'menu';
+  resetInput();
+  abilities.cancelUlt();
+  hud.hideEnd();
+  hud.hidePause();
+  hud.banner('', '');
+  hud.storm(false);
+  lobby.show();
+}
+
 function endMatch(win) {
   if (match.state === 'over') return;
   match.state = 'over';
@@ -231,7 +271,7 @@ function endMatch(win) {
   abilities.cancelUlt();
   hud.banner('', '');
   hud.storm(false);
-  hud.showEnd(win, { kills: match.kills, deaths: match.deaths, time: match.time }, startMatch);
+  hud.showEnd(win, { kills: match.kills, deaths: match.deaths, time: match.time }, startMatch, openLobby);
   if (win) audio.win();
   else audio.lose();
 }
@@ -294,16 +334,16 @@ function loop(now) {
     }
     input.crouchRequested = false;
   }
-  if (input.dashRequested) {
-    if (playing) abilities.useDash(input.move, aim.yaw);
-    input.dashRequested = false;
+  if (input.power1Requested) {
+    if (playing) abilities.use('q', { move: input.move, yaw: aim.yaw });
+    input.power1Requested = false;
   }
-  if (input.smokeRequested) {
-    if (playing) abilities.useSmoke(aim.viewPitch, aim.yaw);
-    input.smokeRequested = false;
+  if (input.power2Requested) {
+    if (playing) abilities.use('e', { pitch: aim.viewPitch, yaw: aim.yaw });
+    input.power2Requested = false;
   }
   if (input.ultRequested) {
-    if (playing) abilities.useUlt();
+    if (playing) abilities.use('x', { pitch: aim.viewPitch, yaw: aim.yaw });
     input.ultRequested = false;
   }
 
@@ -398,7 +438,7 @@ function loop(now) {
 
   // FOV abre no dash/slide para vender a sensação de velocidade
   const targetFov = 75 + speedRatio * 3.5 + (player.dashing ? 8 : 0) +
-    (player.sliding ? 5 : 0) + (abilities.ultActive ? 4 : 0);
+    (player.sliding ? 5 : 0) + (abilities.overdriveActive ? 4 : 0);
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
     camera.updateProjectionMatrix();
@@ -412,11 +452,11 @@ function loop(now) {
 
   // ---------- HUD ----------
   hud.setHealth(player.health);
-  hud.setAmmo(weapon.mag, weapon.reserve, weapon.name, weapon.reloading, abilities.ultActive);
+  hud.setAmmo(weapon.mag, weapon.reserve, weapon.name, weapon.reloading, abilities.overdriveActive);
   hud.setSpread(player.spread());
   hud.setAlive(bots.filter(b => b.alive).length);
   hud.setAbilities(abilities.state());
-  hud.setOverdrive(abilities.ultActive);
+  hud.setOverdrive(abilities.overdriveActive);
   hud.setSpeed(player.dashing || player.sliding ? 0.95 : Math.max(0, speedRatio - 0.85) * 0.7);
 
   renderer.render(scene, camera);
@@ -425,7 +465,7 @@ function loop(now) {
     firstFrame = false;
     const loading = document.getElementById('loading');
     if (loading) loading.remove();
-    hud.showStart(startMatch);
+    lobby.show();
   }
 
   requestAnimationFrame(loop);

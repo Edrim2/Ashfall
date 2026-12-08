@@ -123,13 +123,13 @@ export class HUD {
       document.body.appendChild(b);
     }
 
-    // Habilidades no centro de baixo: dá para tocar com o dedo da mira
+    // Habilidades no centro de baixo: Q (mobilidade), E (utilitário), X (ultimate)
     const wrap = document.createElement('div');
     wrap.id = 'abilities';
     const abilities = [
-      { action: 'dash', label: 'DASH', cls: 'btn-dash' },
-      { action: 'smoke', label: 'FUMAÇA', cls: 'btn-smoke' },
-      { action: 'ult', label: 'ULT', cls: 'btn-ult' },
+      { action: 'power1', slot: 'q', cls: 'btn-power-q', key: 'Q' },
+      { action: 'power2', slot: 'e', cls: 'btn-power-e', key: 'E' },
+      { action: 'ult', slot: 'x', cls: 'btn-power-x', key: 'X' },
     ];
     this.ab = {};
     for (const d of abilities) {
@@ -138,13 +138,17 @@ export class HUD {
       b.dataset.action = d.action;
       b.innerHTML = `
         <i class="ab-ring"></i>
-        <span class="ab-name">${d.label}</span>
+        <b class="ab-icon"></b>
+        <span class="ab-name"></span>
         <b class="ab-count"></b>
+        <em class="ab-key">${d.key}</em>
       `;
       wrap.appendChild(b);
-      this.ab[d.action] = {
+      this.ab[d.slot] = {
         el: b,
         ring: b.querySelector('.ab-ring'),
+        icon: b.querySelector('.ab-icon'),
+        name: b.querySelector('.ab-name'),
         count: b.querySelector('.ab-count'),
       };
     }
@@ -190,7 +194,10 @@ export class HUD {
         <div class="kicker" id="end-kicker">PARTIDA ENCERRADA</div>
         <h2 id="end-title">VITÓRIA</h2>
         <div class="end-stats" id="end-stats"></div>
-        <button class="cta" id="btn-again">JOGAR DE NOVO</button>
+        <div class="end-actions">
+          <button class="cta" id="btn-again">JOGAR DE NOVO</button>
+          <button class="cta ghost" id="btn-lobby">LOBBY</button>
+        </div>
       </div>
     `;
     document.body.appendChild(end);
@@ -200,6 +207,9 @@ export class HUD {
     this.endStats = end.querySelector('#end-stats');
     onTap(end.querySelector('#btn-again'), () => {
       if (this._onRestart) this._onRestart();
+    });
+    onTap(end.querySelector('#btn-lobby'), () => {
+      if (this._onLobby) this._onLobby();
     });
 
     const pause = document.createElement('div');
@@ -230,8 +240,9 @@ export class HUD {
     this.startEl.classList.remove('show');
   }
 
-  showEnd(win, stats, cb) {
+  showEnd(win, stats, cb, onLobby) {
     this._onRestart = cb;
+    this._onLobby = onLobby || null;
     this.endTitle.textContent = win ? 'VITÓRIA' : 'DERROTA';
     this.endTitle.classList.toggle('win', win);
     this.endTitle.classList.toggle('lose', !win);
@@ -313,44 +324,35 @@ export class HUD {
     this.crosshair.style.setProperty('--gap', `${gap}px`);
   }
 
-  applyAbility(node, progress, text, ready, active) {
-    node.ring.style.setProperty('--p', Math.max(0, Math.min(1, progress)).toFixed(3));
-    if (node.count.textContent !== text) node.count.textContent = text;
-    node.el.classList.toggle('ready', ready);
-    node.el.classList.toggle('active', active);
-    node.el.classList.toggle('cooling', !ready && !active);
+  applyAbility(node, s) {
+    node.ring.style.setProperty('--p', s.progress.toFixed(3));
+    node.ring.style.setProperty('--ring', s.color);
+    if (node.icon.textContent !== s.icon) node.icon.textContent = s.icon;
+    if (node.name.textContent !== s.name) node.name.textContent = s.name;
+    if (node.count.textContent !== s.text) node.count.textContent = s.text;
+    node.el.classList.toggle('ready', s.ready);
+    node.el.classList.toggle('active', s.active);
+    node.el.classList.toggle('cooling', !s.ready && !s.active);
   }
 
   setAbilities(s) {
-    const key = [
-      s.dashCharges, Math.ceil(s.dashTimer * 10),
-      s.smokeCharges, Math.ceil(s.smokeTimer * 10),
-      Math.round(s.ultCharge), Math.ceil(s.ultTimer * 10), s.ultActive ? 1 : 0,
-    ].join('|');
+    const key = ['q', 'e', 'x'].map(slot => {
+      const a = s[slot];
+      return `${a.id}|${a.charges}|${Math.ceil(a.timer * 10)}|${a.ready ? 1 : 0}|${a.active ? 1 : 0}`;
+    }).join('|');
     if (key === this._ab) return;
     this._ab = key;
 
-    const dashP = (s.dashCharges + (s.dashCharges < s.dashMax && s.dashTimer > 0
-      ? 1 - s.dashTimer / s.dashRecharge : 0)) / s.dashMax;
-    const smokeP = (s.smokeCharges + (s.smokeCharges < s.smokeMax && s.smokeTimer > 0
-      ? 1 - s.smokeTimer / s.smokeRecharge : 0)) / s.smokeMax;
-    const ultP = s.ultActive ? s.ultTimer / s.ultDuration : s.ultCharge / 100;
+    for (const slot of ['q', 'e', 'x']) {
+      const node = this.ab[slot];
+      if (node) this.applyAbility(node, s[slot]);
+    }
+  }
 
-    this.applyAbility(
-      this.ab.dash, dashP,
-      s.dashCharges > 0 ? String(s.dashCharges) : `${Math.ceil(s.dashTimer)}s`,
-      s.dashCharges > 0, false
-    );
-    this.applyAbility(
-      this.ab.smoke, smokeP,
-      s.smokeCharges > 0 ? String(s.smokeCharges) : `${Math.ceil(s.smokeTimer)}s`,
-      s.smokeCharges > 0, false
-    );
-    this.applyAbility(
-      this.ab.ult, ultP,
-      s.ultActive ? `${Math.ceil(s.ultTimer)}s` : `${Math.round(s.ultCharge)}%`,
-      !s.ultActive && s.ultCharge >= 100, s.ultActive
-    );
+  setOperator(agent) {
+    const brand = this.root.querySelector('.brand');
+    if (!brand || !agent) return;
+    brand.innerHTML = `ASHFALL<span>${agent.name} · ${agent.role}</span>`;
   }
 
   setOverdrive(on) {

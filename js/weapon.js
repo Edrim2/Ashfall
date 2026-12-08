@@ -1,39 +1,4 @@
-const WEAPONS = {
-  vandal: {
-    name: 'VANDAL-9',
-    auto: true,
-    damage: 27,
-    headMult: 2.6,
-    rate: 0.105,
-    mag: 30,
-    reserve: 120,
-    reloadTime: 1.7,
-    spread: 0.0035,
-    pellets: 1,
-    kick: 0.011,
-    visual: 1,
-    color: 0xc86b2b,
-    flash: 0xffcc66,
-  },
-  breach: {
-    name: 'BREACH-12',
-    auto: false,
-    damage: 14,
-    headMult: 1.6,
-    rate: 0.8,
-    mag: 7,
-    reserve: 35,
-    reloadTime: 2.2,
-    spread: 0.05,
-    pellets: 8,
-    kick: 0.03,
-    visual: 2.4,
-    color: 0x18e0c8,
-    flash: 0x9ffff2,
-  },
-};
-
-const ORDER = ['vandal', 'breach'];
+import { WEAPONS, SKINS } from './loadout.js';
 
 export class Weapon {
   constructor(opts) {
@@ -44,16 +9,16 @@ export class Weapon {
     this.audio = opts.audio;
     this.hud = opts.hud;
     this.getBotMeshes = opts.getBotMeshes;
+    this.getWalls = opts.getWalls || (() => []);
     this.onKill = opts.onKill || null;
     this.onTargetDestroyed = opts.onTargetDestroyed || null;
     this.onRecoil = opts.onRecoil || null;
 
     this.raycaster = new THREE.Raycaster();
+    this.order = ['vandal', 'breach'];
     this.current = 'vandal';
-    this.ammo = {
-      vandal: { mag: WEAPONS.vandal.mag, reserve: WEAPONS.vandal.reserve },
-      breach: { mag: WEAPONS.breach.mag, reserve: WEAPONS.breach.reserve },
-    };
+    this.skin = SKINS.ember;
+    this.ammo = {};
     this.cooldown = 0;
     this.reloading = false;
     this.reloadTimer = 0;
@@ -62,6 +27,7 @@ export class Weapon {
     this.recoil = 0;
     this.flashTimer = 0;
 
+    this.resetAmmo();
     this.buildModel();
   }
 
@@ -70,10 +36,31 @@ export class Weapon {
   get reserve() { return this.ammo[this.current].reserve; }
   get name() { return this.def.name; }
 
+  setLoadout(weapons, skin, reloadMod = 1) {
+    const primary = WEAPONS[weapons && weapons.primary] ? weapons.primary : 'vandal';
+    let secondary = WEAPONS[weapons && weapons.secondary] ? weapons.secondary : 'breach';
+    if (secondary === primary) secondary = primary === 'breach' ? 'operator' : 'breach';
+
+    this.order = [primary, secondary];
+    this.current = primary;
+    this.skin = SKINS[skin] || SKINS.ember;
+    this.reloadMod = reloadMod || 1;
+    this.resetAmmo();
+    this.applyVisual();
+  }
+
+  resetAmmo() {
+    this.ammo = {};
+    for (const id of this.order) {
+      const def = WEAPONS[id];
+      if (def) this.ammo[id] = { mag: def.mag, reserve: def.reserve };
+    }
+  }
+
   buildModel() {
     const metal = new THREE.MeshLambertMaterial({ color: 0x3a3f45 });
     const dark = new THREE.MeshLambertMaterial({ color: 0x1f2328 });
-    const accent = new THREE.MeshLambertMaterial({ color: this.def.color, emissive: 0x120800 });
+    const accent = new THREE.MeshLambertMaterial({ color: this.skin.color, emissive: 0x120800 });
     this.accentMat = accent;
     const gun = new THREE.Group();
 
@@ -108,14 +95,21 @@ export class Weapon {
     gun.position.copy(this.gunBase);
     this.camera.add(gun);
     this.gun = gun;
+    this.applyVisual();
+  }
+
+  applyVisual() {
+    if (!this.gun) return;
+    const def = this.def;
+    this.gun.scale.setScalar(def.scale || 1);
+    this.flash.material.color.setHex(def.flash);
+    this.accentMat.color.setHex(this.skin.color);
+    this.accentMat.emissive.setHex(0x120800);
   }
 
   reset() {
-    this.current = 'vandal';
-    this.ammo = {
-      vandal: { mag: WEAPONS.vandal.mag, reserve: WEAPONS.vandal.reserve },
-      breach: { mag: WEAPONS.breach.mag, reserve: WEAPONS.breach.reserve },
-    };
+    this.current = this.order[0];
+    this.resetAmmo();
     this.cooldown = 0;
     this.reloading = false;
     this.reloadTimer = 0;
@@ -123,9 +117,7 @@ export class Weapon {
     this.recoil = 0;
     this.flashTimer = 0;
     this.flash.visible = false;
-    this.flash.material.color.setHex(this.def.flash);
-    this.accentMat.color.setHex(this.def.color);
-    this.accentMat.emissive.setHex(0x120800);
+    this.applyVisual();
     for (const t of this.traces) {
       this.scene.remove(t.mesh);
       t.mesh.geometry.dispose();
@@ -145,12 +137,14 @@ export class Weapon {
 
     // Recuo: a arma sobe e volta para a posição normal
     this.recoil = Math.max(0, this.recoil - dt * 9);
+    const scale = this.def.scale || 1;
     this.gun.position.set(
       this.gunBase.x,
       this.gunBase.y + this.recoil * 0.02,
       this.gunBase.z + this.recoil * 0.07
     );
     this.gun.rotation.x = this.recoil * 0.12;
+    this.gun.scale.setScalar(scale);
 
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
@@ -170,6 +164,14 @@ export class Weapon {
     }
   }
 
+  audioShot() {
+    const type = this.def.type;
+    if (type === 'shotgun') this.audio.shot('breach');
+    else if (type === 'sniper') this.audio.shot('sniper');
+    else if (type === 'smg') this.audio.shot('smg');
+    else this.audio.shot('vandal');
+  }
+
   tryFire(aimPitch, aimYaw) {
     if (this.reloading || this.switchTimer > 0 || this.cooldown > 0) return;
     if (!this.player.alive) return;
@@ -178,7 +180,7 @@ export class Weapon {
     const ammo = this.ammo[this.current];
     const infinite = !!this.player.overdrive;
 
-    if (ammo.mag <= 0 && !infinite) {
+    if (!ammo || (ammo.mag <= 0 && !infinite)) {
       this.cooldown = 0.3;
       this.audio.empty();
       this.reload();
@@ -191,7 +193,7 @@ export class Weapon {
     this.recoil = Math.min(4, this.recoil + def.visual);
     this.flash.visible = true;
     this.flashTimer = 0.05;
-    this.audio.shot(this.current);
+    this.audioShot();
 
     if (this.onRecoil) this.onRecoil(def.kick, (Math.random() - 0.5) * def.kick * 0.7);
 
@@ -203,7 +205,8 @@ export class Weapon {
 
     const bots = this.getBotMeshes ? this.getBotMeshes() : [];
     const crates = this.targets.filter(t => t.parent);
-    const meshes = bots.concat(crates);
+    const walls = this.getWalls().filter(w => w.parent && !crates.includes(w));
+    const meshes = bots.concat(crates, walls);
 
     let hitBot = false;
     let hitHead = false;
@@ -260,10 +263,10 @@ export class Weapon {
     if (this.reloading || this.player.overdrive) return;
     const def = this.def;
     const ammo = this.ammo[this.current];
-    if (ammo.mag >= def.mag || ammo.reserve <= 0) return;
+    if (!ammo || ammo.mag >= def.mag || ammo.reserve <= 0) return;
 
     this.reloading = true;
-    this.reloadTimer = def.reloadTime;
+    this.reloadTimer = def.reloadTime * (this.reloadMod || 1);
     this.audio.reload();
   }
 
@@ -271,6 +274,7 @@ export class Weapon {
     this.reloading = false;
     const def = this.def;
     const ammo = this.ammo[this.current];
+    if (!ammo) return;
     const need = def.mag - ammo.mag;
     const take = Math.min(need, ammo.reserve);
     ammo.mag += take;
@@ -279,14 +283,12 @@ export class Weapon {
 
   switchWeapon() {
     if (this.reloading) return;
-    const i = ORDER.indexOf(this.current);
-    this.current = ORDER[(i + 1) % ORDER.length];
+    const i = this.order.indexOf(this.current);
+    this.current = this.order[(i + 1) % this.order.length];
     this.switchTimer = 0.4;
     this.cooldown = 0;
     this.recoil = 0;
-    this.flash.material.color.setHex(this.def.flash);
-    this.accentMat.color.setHex(this.def.color);
-    this.accentMat.emissive.setHex(0x120800);
+    this.applyVisual();
     this.audio.switch();
   }
 
