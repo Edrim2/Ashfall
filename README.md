@@ -50,8 +50,13 @@ Cada ultimate carrega com abates e o anel do botão mostra o progresso.
 - `SPECTRE-9` — SMG leve com reserva grande.
 - `BREACH-12` — escopeta de 8 chumbos, letal de perto.
 - `OPERATOR` — sniper de precisão extrema.
+- `KUNAI-44` — lâmina corpo a corpo estilo CS2. Corte instantâneo, sem munição, letal.
 
 Você leva **duas** para a partida (primária + secundária) e troca durante o combate.
+
+### Modos e mapas
+- **Modos:** `CAMPANHA` (15 abates · zona que fecha · 5 vidas) e `MORTE-MORTE` (sem zona · 10 abates).
+- **Mapas:** `HAVEN-7` (padrão) e `FÁBRICA-09` (dois hangares industriais com corredores abertos).
 
 ### Interface e som
 - HUD com vida, munição, placar, inimigos vivos, killfeed, mira dinâmica, hitmarker, aviso de zona e **três botões de poder grandes com anel de recarga, ícone e contador**.

@@ -1842,3 +1842,10 @@ button { font-family: inherit; }
 .settings-actions .cta { flex: 1; }
 
 .lobby-set { flex: none; padding: 12px 22px; font-size: 9px; letter-spacing: 0.2em; }
+
+/* ---------- Modos e mapas no lobby ---------- */
+.lobby-modes { display: flex; align-items: center; gap: 14px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+.mode-group, .map-group { display: flex; align-items: center; gap: 8px; }
+.lobby-modes-label { font-size: 7px; font-weight: 800; letter-spacing: 0.3em; color: rgba(255, 255, 255, 0.4); }
+.mode-chip { padding: 8px 14px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; font-size: 8.5px; font-weight: 900; letter-spacing: 0.2em; cursor: pointer; }
+.mode-chip.on { background: rgba(255, 45, 85, 0.2); border-color: var(--red); color: var(--red); }

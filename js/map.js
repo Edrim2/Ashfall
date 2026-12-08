@@ -79,7 +79,7 @@ function letterTexture(letter, color) {
   }, 1);
 }
 
-export function buildMap(scene) {
+function buildHaven7(scene) {
   const colliders = [];
   const targets = [];
   const decor = new THREE.Group();
@@ -311,4 +311,146 @@ export function buildMap(scene) {
   ];
 
   return { colliders, targets, spawns, botSpawns };
+}
+
+// Mapa industrial da fábrica: dois hangares com corredores abertos no meio.
+function buildFactory(scene) {
+  const colliders = [];
+  const targets = [];
+  const decor = new THREE.Group();
+  scene.add(decor);
+
+  const MAT = {
+    floor: new THREE.MeshLambertMaterial({ map: floorTex }),
+    wall: new THREE.MeshLambertMaterial({ map: wallTex, color: 0xcbbba4 }),
+    wallDark: new THREE.MeshLambertMaterial({ map: wallTex, color: 0x9e917f }),
+    dark: new THREE.MeshLambertMaterial({ map: darkTex, color: 0x7d8894 }),
+    crate: new THREE.MeshLambertMaterial({ map: crateTex, color: 0xffffff }),
+    low: new THREE.MeshLambertMaterial({ map: darkTex, color: 0x8a9199 }),
+    teal: new THREE.MeshBasicMaterial({ color: 0x18e0c8 }),
+    red: new THREE.MeshBasicMaterial({ color: 0xff2d55 }),
+    amber: new THREE.MeshBasicMaterial({ color: 0xffb45a }),
+  };
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(150, 150), MAT.floor);
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+
+  function solid(x, z, w, h, d, mat = MAT.wall, isTarget = false) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, h / 2, z);
+    scene.add(mesh);
+    colliders.push(mesh);
+    if (isTarget) {
+      mesh.userData.hp = 100;
+      targets.push(mesh);
+    }
+    return mesh;
+  }
+
+  function addWall(x, z, w, d, h = 5, mat = MAT.wall) { return solid(x, z, w, h, d, mat); }
+  function crate(x, z, s = 2.2) { return solid(x, z, s, s, s, MAT.crate, true); }
+  function low(x, z, w, d, h = 1.25) { return solid(x, z, w, d, h, MAT.low); }
+  function platform(x, z, w, d, color) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), new THREE.MeshLambertMaterial({ color }));
+    m.position.set(x, 0.08, z);
+    decor.add(m);
+  }
+  function strip(x, z, w, d, mat, y = 4.2) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), mat);
+    m.position.set(x, y, z);
+    decor.add(m);
+    return m;
+  }
+  function siteMarker(x, z, mat, color, letter) {
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(2.7, 3.1, 48),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.1, z);
+    decor.add(ring);
+    const letterMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.6, 3.6),
+      new THREE.MeshBasicMaterial({ map: letterTexture(letter, `#${color.toString(16).padStart(6, '0')}`), transparent: true, depthWrite: false })
+    );
+    letterMesh.rotation.x = -Math.PI / 2;
+    letterMesh.position.set(x, 0.12, z);
+    decor.add(letterMesh);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 1.15, 15, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false })
+    );
+    beam.position.set(x, 7.5, z);
+    decor.add(beam);
+  }
+
+  addWall(0, 70, 142, 2, 9, MAT.wallDark);
+  addWall(0, -70, 142, 2, 9, MAT.wallDark);
+  addWall(70, 0, 2, 142, 9, MAT.wallDark);
+  addWall(-70, 0, 2, 142, 9, MAT.wallDark);
+
+  // Hangar de ataque (sul)
+  platform(0, -50, 34, 34, 0x12363b);
+  addWall(0, -50, 34, 2, 6);
+  addWall(-17, -50, 2, 30, 6);
+  addWall(17, -50, 2, 30, 6);
+  crate(-12, -62);
+  crate(12, -38);
+  crate(-16, -50);
+  crate(16, -50);
+  strip(0, -53, 30, 0.35, MAT.teal, 5.6);
+  siteMarker(0, -50, MAT.teal, 0x18e0c8, 'A');
+
+  // Hangar de defesa (norte)
+  platform(0, 50, 34, 34, 0x3b121c);
+  addWall(0, 50, 34, 2, 6);
+  addWall(-17, 50, 2, 30, 6);
+  addWall(17, 50, 2, 30, 6);
+  crate(-12, 38);
+  crate(12, 62);
+  crate(-16, 50);
+  crate(16, 50);
+  strip(0, 53, 30, 0.35, MAT.red, 5.6);
+  siteMarker(0, 50, MAT.red, 0xff2d55, 'B');
+
+  // Conector entre hangares
+  addWall(0, 0, 34, 2, 3);
+
+  // Coberturas nos corredores
+  crate(30, -25);
+  crate(-30, -25);
+  crate(30, 25);
+  crate(-30, 25);
+  crate(-45, -18);
+  crate(45, -18);
+  crate(-45, 18);
+  crate(45, 18);
+
+  // Coberturas baixas
+  low(20, -30, 12, 8, 1.25);
+  low(-20, 30, 12, 8, 1.25);
+
+  const spawns = { A: { x: 0, z: -30 }, B: { x: 0, z: 30 } };
+
+  const botSpawns = [
+    { x: -40, z: -8 }, { x: 40, z: -8 },
+    { x: -40, z: 8 }, { x: 40, z: 8 },
+    { x: -55, z: -25 }, { x: 55, z: -25 },
+    { x: -55, z: 25 }, { x: 55, z: 25 },
+    { x: -8, z: -20 }, { x: 8, z: -20 },
+    { x: -8, z: 20 }, { x: 8, z: 20 },
+  ];
+
+  return { colliders, targets, spawns, botSpawns };
+}
+
+export const MAPS = [
+  { id: 'haven7', name: 'HAVEN-7', build: buildHaven7 },
+  { id: 'factory', name: 'FÁBRICA-09', build: buildFactory },
+];
+
+export function buildMap(scene, id = 'haven7') {
+  const map = MAPS.find(m => m.id === id) || MAPS[0];
+  return map.build(scene);
 }

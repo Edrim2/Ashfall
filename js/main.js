@@ -7,7 +7,7 @@ import { Abilities } from './abilities.js';
 import { HUD } from './hud.js';
 import { Lobby } from './lobby.js';
 import { buildMap } from './map.js';
-import { loadLoadout, normalizeLoadout, AGENTS } from './loadout.js';
+import { loadLoadout, normalizeLoadout, AGENTS, MODES } from './loadout.js';
 import { loadSettings, applySettings, getSettings } from './settings.js';
 import { input, updateKeyboard, resetInput } from './input.js';
 import { audio } from './audio.js';
@@ -54,7 +54,13 @@ midLight.position.set(0, 9, 12);
 scene.add(midLight);
 
 // ---------- Mapa, jogador e interface ----------
-const { colliders, targets, spawns, botSpawns } = buildMap(scene);
+let mapId = 'haven7';
+let colliders, targets, spawns, botSpawns;
+const builtMap = buildMap(scene, mapId);
+colliders = builtMap.colliders;
+targets = builtMap.targets;
+spawns = builtMap.spawns;
+botSpawns = builtMap.botSpawns;
 
 const hud = new HUD();
 
@@ -76,6 +82,7 @@ for (let i = 0; i < BOT_COUNT; i++) {
 // ---------- Partida ----------
 const match = {
   state: 'menu', // menu | playing | paused | over
+  mode: 'campaign',
   kills: 0,
   deaths: 0,
   targetKills: 15,
@@ -140,7 +147,7 @@ applyLoadout(currentLoadout);
 
 const lobby = new Lobby({
   loadout: currentLoadout,
-  onStart: loadout => startMatch(loadout),
+  onStart: (loadout, mode) => startMatch(loadout, mode),
 });
 
 hud.setScore(0, match.targetKills);
@@ -151,7 +158,8 @@ hud.setHealth(player.health);
 if (window.location && window.location.search.includes('debug')) {
   window.__ashfall = {
     player, bots, weapon, aim, match, zone, hud, input, abilities, audio, lobby,
-    spawn: (loadout) => startMatch(normalizeLoadout(loadout)),
+    mapId: () => mapId,
+    spawn: (loadout) => startMatch(normalizeLoadout(loadout), lobby.mode, lobby.mapId),
   };
 }
 
@@ -239,8 +247,20 @@ function resetMatch() {
   hud.setAlive(bots.filter(b => b.alive).length);
 }
 
-function startMatch(newLoadout) {
+function startMatch(newLoadout, mode, map) {
   if (newLoadout) currentLoadout = normalizeLoadout(newLoadout);
+  if (mode && MODES[mode]) {
+    match.mode = mode;
+    match.targetKills = MODES[mode].targetKills;
+    match.maxDeaths = MODES[mode].maxDeaths;
+  }
+  mapId = map || 'haven7';
+  const built = buildMap(scene, mapId);
+  colliders = built.colliders;
+  targets = built.targets;
+  spawns = built.spawns;
+  botSpawns = built.botSpawns;
+  player.setColliders(colliders);
   applyLoadout(currentLoadout);
   resetInput();
   resetMatch();
@@ -400,12 +420,13 @@ function loop(now) {
       }
     }
 
-    // Dano da zona
-    const outside = player.alive && !zone.inside(player.position);
+    // Dano da zona (desligada no modo morte-morte)
+    const inZone = match.mode !== 'deathmatch';
+    const outside = inZone && player.alive && !zone.inside(player.position);
     if (outside) player.takeDamage(9 * dt, 'storm');
     hud.storm(outside);
 
-    const warning = zone.warning();
+    const warning = inZone ? zone.warning() : null;
     if (warning && !match.zoneWarned) {
       match.zoneWarned = true;
       audio.zone();

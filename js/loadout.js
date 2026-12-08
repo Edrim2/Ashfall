@@ -258,6 +258,28 @@ export const SKINS = {
 
 export const SKIN_LIST = ['ember', 'toxic', 'ice', 'gold', 'violet'];
 
+// Modos de partida disponíveis no lobby.
+export const MODES = {
+  campaign: {
+    id: 'campaign',
+    name: 'CAMPANHA',
+    desc: '15 abates · zona que fecha · 5 vidas',
+    targetKills: 15,
+    maxDeaths: 5,
+    zone: true,
+  },
+  deathmatch: {
+    id: 'deathmatch',
+    name: 'MORTE-MORTE',
+    desc: 'Sem zona · 10 abates · respawn sem limite de eliminação',
+    targetKills: 10,
+    maxDeaths: 99,
+    zone: false,
+  },
+};
+
+export const MODE_LIST = Object.keys(MODES);
+
 export const DEFAULT_LOADOUT = {
   name: 'AGENTE',
   agent: 'kai',

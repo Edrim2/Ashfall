@@ -24,6 +24,8 @@ export class Lobby {
     this.onStart = onStart;
     this.tab = 'powers';
     this.weaponSlot = 'primary';
+    this.mode = 'campaign';
+    this.mapId = 'haven7';
     this.build();
     this.refresh();
   }
@@ -41,6 +43,18 @@ export class Lobby {
             <input id="lobby-name" maxlength="12" spellcheck="false" autocomplete="off">
           </label>
           <div class="lobby-map">MAPA<b>HAVEN-7</b></div>
+          <div class="lobby-modes">
+            <div class="mode-group">
+              <span class="lobby-modes-label">MODO</span>
+              <button type="button" class="mode-chip${this.mode === 'campaign' ? ' on' : ''}" data-mode="campaign">CAMPANHA</button>
+              <button type="button" class="mode-chip${this.mode === 'deathmatch' ? ' on' : ''}" data-mode="deathmatch">MORTE-MORTE</button>
+            </div>
+            <div class="map-group">
+              <span class="lobby-modes-label">MAPA</span>
+              <button type="button" class="mode-chip${this.mapId === 'haven7' ? ' on' : ''}" data-map="haven7">HAVEN-7</button>
+              <button type="button" class="mode-chip${this.mapId === 'factory' ? ' on' : ''}" data-map="factory">FÁBRICA-09</button>
+            </div>
+          </div>
         </header>
 
         <aside class="lobby-agents">
@@ -132,6 +146,9 @@ export class Lobby {
     this.weaponList = el.querySelector('.weapon-list');
     this.skinRow = el.querySelector('.skin-row');
     this.summary = el.querySelector('.lobby-summary');
+    this.modeRow = el.querySelector('.lobby-modes');
+    this.modeGroup = el.querySelector('.mode-group');
+    this.mapGroup = el.querySelector('.map-group');
     this.settingsBtn = el.querySelector('#lobby-settings');
     this.settingsEl = document.getElementById('settings-screen');
     this.settingsClose = this.settingsEl.querySelector('#settings-close');
@@ -215,6 +232,17 @@ export class Lobby {
       this.save();
     });
 
+    tap(this.modeRow, e => {
+      const btn = e.target.closest('[data-mode], [data-map]');
+      if (!btn) return;
+      if (btn.dataset.mode) {
+        this.mode = btn.dataset.mode;
+      } else if (btn.dataset.map) {
+        this.mapId = btn.dataset.map;
+      }
+      this.refresh();
+    });
+
     tap(this.settingsBtn, () => this.openSettings());
 
     tap(this.settingsEl, e => {
@@ -277,7 +305,7 @@ export class Lobby {
   start() {
     this.save();
     this.hide();
-    if (this.onStart) this.onStart(this.loadout);
+    if (this.onStart) this.onStart(this.loadout, this.mode, this.mapId);
   }
 
   getLoadout() {
@@ -329,6 +357,11 @@ export class Lobby {
     this.renderPowers();
     this.renderArsenal();
     this.renderSummary();
+
+    for (const btn of this.el.querySelectorAll('[data-mode], [data-map]')) {
+      const on = btn.dataset.mode ? btn.dataset.mode === this.mode : btn.dataset.map === this.mapId;
+      btn.classList.toggle('on', on);
+    }
   }
 
   renderPowers() {
