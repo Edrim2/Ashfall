@@ -286,7 +286,7 @@ function pauseGame() {
     hud.hidePause();
     audio.resume();
     last = performance.now();
-  });
+  }, openLobby);
 }
 
 document.addEventListener('visibilitychange', () => {

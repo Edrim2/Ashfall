@@ -220,13 +220,19 @@ export class HUD {
         <div class="kicker">SINAL PERDIDO</div>
         <h2>PAUSA</h2>
         <p class="brief">A partida está congelada.</p>
-        <button class="cta" id="btn-resume">VOLTAR AO COMBATE</button>
+        <div class="end-actions">
+          <button class="cta" id="btn-resume">VOLTAR AO COMBATE</button>
+          <button class="cta ghost" id="btn-quit-lobby">LOBBY</button>
+        </div>
       </div>
     `;
     document.body.appendChild(pause);
     this.pauseEl = pause;
     onTap(pause.querySelector('#btn-resume'), () => {
       if (this._onResume) this._onResume();
+    });
+    onTap(pause.querySelector('#btn-quit-lobby'), () => {
+      if (this._onLobby) this._onLobby();
     });
   }
 
@@ -260,8 +266,9 @@ export class HUD {
     this.endEl.classList.remove('show');
   }
 
-  showPause(cb) {
+  showPause(cb, onLobby) {
     this._onResume = cb;
+    this._onLobby = onLobby || this._onLobby;
     this.pauseEl.classList.add('show');
   }
 
