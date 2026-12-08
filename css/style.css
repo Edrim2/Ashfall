@@ -1,5 +1,71 @@
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
 canvas { display: block; }
-#hud { position: fixed; inset: 0; pointer-events: none; }
-#joystick-zone { position: absolute; left: 0; bottom: 0; width: 50%; height: 100%; }
-#aim-zone { position: absolute; right: 0; top: 0; width: 50%; height: 100%; }
+
+/* 100dvh evita a barra do navegador cortar a parte de baixo no celular */
+html, body { height: 100dvh; }
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#joystick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 50%;
+  height: 100%;
+}
+
+#aim-zone {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 50%;
+  height: 100%;
+}
+
+/* Aviso quando o celular está em retrato */
+#rotate-msg {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #000;
+  color: #fff;
+  font-family: sans-serif;
+  text-align: center;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+
+.rotate-icon {
+  font-size: 64px;
+  animation: spin 2s ease-in-out infinite;
+}
+
+#rotate-msg p {
+  font-size: 18px;
+  margin-top: 16px;
+  padding: 0 24px;
+}
+
+@keyframes spin {
+  0%   { transform: rotate(0deg); }
+  50%  { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (orientation: portrait) {
+  #rotate-msg { display: flex; }
+}
