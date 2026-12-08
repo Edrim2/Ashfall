@@ -9,11 +9,15 @@ export const input = {
   aimDY: 0,
   firing: false,
   jumpRequested: false,
+  crouchRequested: false,
+  reloadRequested: false,
+  switchRequested: false,
 };
 
 let joyId = null, joyX = 0, joyY = 0;
 let aimId = null, aimLastX = 0, aimLastY = 0;
 const fireIds = new Set();
+let mouseFiring = false;
 
 // Joystick visual: aparece onde o dedo encostou
 const joyBase = document.createElement('div');
@@ -36,21 +40,30 @@ function setMove(x, y) {
   input.move.y = y;
 }
 
-function updateFiring() {
-  input.firing = fireIds.size > 0;
+function refreshFiring() {
+  input.firing = fireIds.size > 0 || mouseFiring || !!keys.f;
 }
 
 // Cada dedo (ou o mouse) recebe um papel quando encosta e mantém até soltar
 function onDown(id, x, y, target) {
   audio.resume();
 
+  // Toques nos botões de ação
   const btn = target && target.closest ? target.closest('[data-action]') : null;
   if (btn) {
-    if (btn.dataset.action === 'fire') fireIds.add(id);
-    if (btn.dataset.action === 'jump') input.jumpRequested = true;
-    updateFiring();
+    switch (btn.dataset.action) {
+      case 'fire': fireIds.add(id); break;
+      case 'jump': input.jumpRequested = true; break;
+      case 'crouch': input.crouchRequested = true; break;
+      case 'reload': input.reloadRequested = true; break;
+      case 'switch': input.switchRequested = true; break;
+    }
+    refreshFiring();
     return;
   }
+
+  // Toques nas telas de menu/pausa não viram controle
+  if (target && target.closest && target.closest('.overlay')) return;
 
   const onLeft = x < innerWidth / 2;
   if (onLeft && joyId === null) {
@@ -92,20 +105,43 @@ function onUp(id) {
     joyBase.style.display = 'none';
   }
   if (id === aimId) aimId = null;
-  updateFiring();
+  refreshFiring();
+}
+
+// Zera tudo (pausa, troca de app, fim de partida)
+export function resetInput() {
+  fireIds.clear();
+  mouseFiring = false;
+  joyId = null;
+  aimId = null;
+  setMove(0, 0);
+  input.aimDX = 0;
+  input.aimDY = 0;
+  input.jumpRequested = false;
+  input.crouchRequested = false;
+  input.reloadRequested = false;
+  input.switchRequested = false;
+  joyBase.style.display = 'none';
+  refreshFiring();
 }
 
 // Teclado para testar no PC (só vale se nenhum joystick estiver ativo)
 export function updateKeyboard() {
-  if (joyId !== null) return;
-  setMove((keys.d ? 1 : 0) - (keys.a ? 1 : 0), (keys.w ? 1 : 0) - (keys.s ? 1 : 0));
+  if (joyId === null) {
+    setMove((keys.d ? 1 : 0) - (keys.a ? 1 : 0), (keys.w ? 1 : 0) - (keys.s ? 1 : 0));
+  }
+  refreshFiring();
 }
 
 window.addEventListener('keydown', e => {
-  keys[e.key] = true;
+  const k = e.key.toLowerCase();
+  keys[k] = true;
   if (e.key === ' ') input.jumpRequested = true;
+  if (k === 'c') input.crouchRequested = true;
+  if (k === 'r') input.reloadRequested = true;
+  if (k === '1' || k === '2' || k === 'q') input.switchRequested = true;
 });
-window.addEventListener('keyup', e => (keys[e.key] = false));
+window.addEventListener('keyup', e => (keys[e.key.toLowerCase()] = false));
 
 window.addEventListener('touchstart', e => {
   e.preventDefault();
@@ -123,6 +159,14 @@ const touchEnd = e => {
 window.addEventListener('touchend', touchEnd);
 window.addEventListener('touchcancel', touchEnd);
 
-window.addEventListener('mousedown', e => onDown('mouse', e.clientX, e.clientY, e.target));
+window.addEventListener('mousedown', e => {
+  const btn = e.target.closest && e.target.closest('[data-action]');
+  if (!btn && !(e.target.closest && e.target.closest('.overlay'))) mouseFiring = true;
+  onDown('mouse', e.clientX, e.clientY, e.target);
+  refreshFiring();
+});
 window.addEventListener('mousemove', e => onMove('mouse', e.clientX, e.clientY));
-window.addEventListener('mouseup', () => onUp('mouse'));
+window.addEventListener('mouseup', () => { mouseFiring = false; onUp('mouse'); });
+
+window.addEventListener('blur', resetInput);
+window.addEventListener('contextmenu', e => e.preventDefault());

@@ -133,9 +133,21 @@ export function buildMap(scene) {
   }
 
   const spawns = {
-    A: { x: 0, z: 84 },
+    A: { x: 0, z: 48 },
     B: { x: 0, z: -84 },
   };
 
-  return { colliders, targets, spawns };
+  // Pontos de nascimento dos bots espalhados pelo mapa
+  const botSpawns = [
+    { x: -70, z: -70 }, { x: 70, z: -70 },
+    { x: -70, z: 70 }, { x: 70, z: 70 },
+    { x: 0, z: -102 }, { x: 0, z: 102 },
+    { x: -100, z: 0 }, { x: 100, z: 0 },
+    { x: -36, z: 0 }, { x: 36, z: 0 },
+    { x: 0, z: -36 }, { x: 0, z: 36 },
+    { x: -55, z: 45 }, { x: 55, z: 45 },
+    { x: -55, z: -45 }, { x: 55, z: -45 },
+  ];
+
+  return { colliders, targets, spawns, botSpawns };
 }
