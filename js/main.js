@@ -3,6 +3,7 @@ import { Aim } from './aim.js';
 import { Weapon } from './weapon.js';
 import { Bot } from './bot.js';
 import { Zone } from './zone.js';
+import { Abilities } from './abilities.js';
 import { HUD } from './hud.js';
 import { buildMap } from './map.js';
 import { input, updateKeyboard, resetInput } from './input.js';
@@ -110,13 +111,15 @@ const weapon = new Weapon({
   },
 });
 
+const abilities = new Abilities({ scene, player, bots, colliders, audio, hud });
+
 hud.setScore(0, match.targetKills);
 hud.setAlive(BOT_COUNT);
 hud.setHealth(player.health);
 
 // Gancho de desenvolvimento: só aparece com ?debug na URL
 if (window.location && window.location.search.includes('debug')) {
-  window.__ashfall = { player, bots, weapon, aim, match, zone, hud, input };
+  window.__ashfall = { player, bots, weapon, aim, match, zone, hud, input, abilities, audio };
 }
 
 // ---------- Nascimento e fim ----------
@@ -156,6 +159,7 @@ function handleBotDeath(bot, byPlayer) {
 
   if (byPlayer) {
     match.kills++;
+    abilities.addKill();
     hud.setScore(match.kills, match.targetKills);
     hud.killfeed(`VOCÊ ▸ ${bot.name}`, 'you');
     audio.kill();
@@ -168,6 +172,7 @@ function handleBotDeath(bot, byPlayer) {
 function handlePlayerDeath() {
   if (match.state !== 'playing') return;
   match.deaths++;
+  abilities.cancelUlt();
   audio.death();
   hud.killfeed('VOCÊ ▸ ABATIDO', 'bad');
 
@@ -188,6 +193,7 @@ function resetMatch() {
 
   player.respawn(spawns.A);
   weapon.reset();
+  abilities.reset();
   zone.reset();
   hud.setHealth(player.health);
   hud.setScore(0, match.targetKills);
@@ -208,18 +214,21 @@ function startMatch() {
   aim.recoil = 0;
   shake = 0;
   fireHeld = false;
+  camEye = player.eyeHeight;
   hud.hideStart();
   hud.hideEnd();
   hud.hidePause();
   match.state = 'playing';
   last = performance.now();
   audio.resume();
+  audio.ui();
 }
 
 function endMatch(win) {
   if (match.state === 'over') return;
   match.state = 'over';
   resetInput();
+  abilities.cancelUlt();
   hud.banner('', '');
   hud.storm(false);
   hud.showEnd(win, { kills: match.kills, deaths: match.deaths, time: match.time }, startMatch);
@@ -255,6 +264,7 @@ window.addEventListener('resize', () => {
 // ---------- Loop ----------
 let last = performance.now();
 let firstFrame = true;
+let camEye = player.eyeHeight;
 
 function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
@@ -266,7 +276,7 @@ function loop(now) {
   aim.update(input, dt);
 
   if (input.jumpRequested) {
-    if (playing) player.jump();
+    if (playing && player.jump()) audio.jump();
     input.jumpRequested = false;
   }
   if (input.reloadRequested) {
@@ -278,8 +288,23 @@ function loop(now) {
     input.switchRequested = false;
   }
   if (input.crouchRequested) {
-    if (playing) player.toggleCrouch();
+    if (playing) {
+      const state = player.toggleCrouch();
+      if (state === 'slide') audio.slide();
+    }
     input.crouchRequested = false;
+  }
+  if (input.dashRequested) {
+    if (playing) abilities.useDash(input.move, aim.yaw);
+    input.dashRequested = false;
+  }
+  if (input.smokeRequested) {
+    if (playing) abilities.useSmoke(aim.viewPitch, aim.yaw);
+    input.smokeRequested = false;
+  }
+  if (input.ultRequested) {
+    if (playing) abilities.useUlt();
+    input.ultRequested = false;
   }
 
   if (playing) {
@@ -287,12 +312,25 @@ function loop(now) {
 
     player.update(dt, input.move, aim.yaw);
     weapon.update(dt);
+    abilities.update(dt);
+
+    if (player.stepEvent) {
+      audio.step(player.speed > player.maxSpeed * 0.72);
+      player.stepEvent = false;
+    }
+    if (player.landEvent) {
+      audio.land();
+      addShake(0.12);
+      player.landEvent = false;
+    }
+
     zone.update(dt, true);
 
     const ctx = {
       player,
       walls: colliders,
       boxes: player.walls,
+      blockers: abilities.blockers(),
       zone,
       active: true,
     };
@@ -340,20 +378,31 @@ function loop(now) {
   }
 
   // ---------- Câmera ----------
-  if (player.alive) {
-    camera.position.set(
-      player.position.x,
-      player.position.y + player.eyeY,
-      player.position.z
-    );
-  } else {
-    camera.position.set(
-      player.position.x,
-      player.position.y + 0.45,
-      player.position.z
-    );
+  const eyeTarget = player.alive ? player.eyeY : 0.45;
+  camEye += (eyeTarget - camEye) * Math.min(1, dt * 13);
+
+  const speedRatio = Math.min(1.6, player.speed / player.maxSpeed);
+  const bobY = player.alive ? Math.sin(player.bob * 2) * 0.032 * player.bobAmp : 0;
+  const bobX = player.alive ? Math.cos(player.bob) * 0.02 * player.bobAmp : 0;
+  const rightX = Math.cos(aim.yaw);
+  const rightZ = -Math.sin(aim.yaw);
+
+  camera.position.set(
+    player.position.x + rightX * bobX,
+    player.position.y + camEye + bobY - player.landPunch,
+    player.position.z + rightZ * bobX
+  );
+
+  const roll = -player.lean * 0.022 + (player.dashing ? 0.02 : 0) + (player.sliding ? -0.015 : 0);
+  camera.rotation.set(aim.viewPitch, aim.yaw, roll);
+
+  // FOV abre no dash/slide para vender a sensação de velocidade
+  const targetFov = 75 + speedRatio * 3.5 + (player.dashing ? 8 : 0) +
+    (player.sliding ? 5 : 0) + (abilities.ultActive ? 4 : 0);
+  if (Math.abs(camera.fov - targetFov) > 0.02) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
+    camera.updateProjectionMatrix();
   }
-  camera.rotation.set(aim.viewPitch, aim.yaw, 0);
 
   if (shake > 0) {
     shake = Math.max(0, shake - dt * 2.4);
@@ -363,9 +412,12 @@ function loop(now) {
 
   // ---------- HUD ----------
   hud.setHealth(player.health);
-  hud.setAmmo(weapon.mag, weapon.reserve, weapon.name, weapon.reloading);
+  hud.setAmmo(weapon.mag, weapon.reserve, weapon.name, weapon.reloading, abilities.ultActive);
   hud.setSpread(player.spread());
   hud.setAlive(bots.filter(b => b.alive).length);
+  hud.setAbilities(abilities.state());
+  hud.setOverdrive(abilities.ultActive);
+  hud.setSpeed(player.dashing || player.sliding ? 0.95 : Math.max(0, speedRatio - 0.85) * 0.7);
 
   renderer.render(scene, camera);
 

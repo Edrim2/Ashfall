@@ -12,6 +12,9 @@ export const input = {
   crouchRequested: false,
   reloadRequested: false,
   switchRequested: false,
+  dashRequested: false,
+  smokeRequested: false,
+  ultRequested: false,
 };
 
 let joyId = null, joyX = 0, joyY = 0;
@@ -57,6 +60,9 @@ function onDown(id, x, y, target) {
       case 'crouch': input.crouchRequested = true; break;
       case 'reload': input.reloadRequested = true; break;
       case 'switch': input.switchRequested = true; break;
+      case 'dash': input.dashRequested = true; break;
+      case 'smoke': input.smokeRequested = true; break;
+      case 'ult': input.ultRequested = true; break;
     }
     refreshFiring();
     return;
@@ -121,6 +127,9 @@ export function resetInput() {
   input.crouchRequested = false;
   input.reloadRequested = false;
   input.switchRequested = false;
+  input.dashRequested = false;
+  input.smokeRequested = false;
+  input.ultRequested = false;
   joyBase.style.display = 'none';
   refreshFiring();
 }
@@ -135,11 +144,16 @@ export function updateKeyboard() {
 
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  const repeat = !!keys[k];
   keys[k] = true;
   if (e.key === ' ') input.jumpRequested = true;
   if (k === 'c') input.crouchRequested = true;
   if (k === 'r') input.reloadRequested = true;
   if (k === '1' || k === '2' || k === 'q') input.switchRequested = true;
+  if (repeat) return;
+  if (k === 'shift') input.dashRequested = true;
+  if (k === 'g' || k === 'e') input.smokeRequested = true;
+  if (k === 'x') input.ultRequested = true;
 });
 window.addEventListener('keyup', e => (keys[e.key.toLowerCase()] = false));
 

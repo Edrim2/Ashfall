@@ -23,6 +23,8 @@ export class HUD {
     this.root.innerHTML = `
       <div id="vignette"></div>
       <div id="storm"></div>
+      <div id="speed"></div>
+      <div id="overdrive"></div>
 
       <div id="topbar">
         <div class="brand">ASHFALL<span>OPERAÇÃO CINZAS</span></div>
@@ -81,6 +83,8 @@ export class HUD {
     this.hitmarkerEl = document.getElementById('hitmarker');
     this.vignette = document.getElementById('vignette');
     this.stormEl = document.getElementById('storm');
+    this.speedEl = document.getElementById('speed');
+    this.overdriveEl = document.getElementById('overdrive');
     this.bannerEl = document.getElementById('banner');
 
     this._hp = -1;
@@ -90,6 +94,9 @@ export class HUD {
     this._zone = '';
     this._warn = false;
     this._gap = -1;
+    this._ab = '';
+    this._od = false;
+    this._spd = -1;
     this._bannerTimer = 0;
     this._vignetteTimer = 0;
     this._onStart = null;
@@ -115,6 +122,33 @@ export class HUD {
       b.innerHTML = `<span>${d.label}</span>`;
       document.body.appendChild(b);
     }
+
+    // Habilidades no centro de baixo: dá para tocar com o dedo da mira
+    const wrap = document.createElement('div');
+    wrap.id = 'abilities';
+    const abilities = [
+      { action: 'dash', label: 'DASH', cls: 'btn-dash' },
+      { action: 'smoke', label: 'FUMAÇA', cls: 'btn-smoke' },
+      { action: 'ult', label: 'ULT', cls: 'btn-ult' },
+    ];
+    this.ab = {};
+    for (const d of abilities) {
+      const b = document.createElement('div');
+      b.className = `hud-btn btn-ability ${d.cls}`;
+      b.dataset.action = d.action;
+      b.innerHTML = `
+        <i class="ab-ring"></i>
+        <span class="ab-name">${d.label}</span>
+        <b class="ab-count"></b>
+      `;
+      wrap.appendChild(b);
+      this.ab[d.action] = {
+        el: b,
+        ring: b.querySelector('.ab-ring'),
+        count: b.querySelector('.ab-count'),
+      };
+    }
+    document.body.appendChild(wrap);
   }
 
   buildOverlays() {
@@ -133,6 +167,11 @@ export class HUD {
           <span>ESQUERDA</span> MOVER
           <span>DIREITA</span> MIRAR
           <span>BOTÕES</span> AÇÃO
+        </div>
+        <div class="hint hint-powers">
+          <span>DASH</span> ARRANQUE
+          <span>FUMAÇA</span> ESCONDE
+          <span>ULT</span> 4 ABATES
         </div>
         <div class="credit">INSPIRADO EM VALORANT × FREE FIRE</div>
       </div>
@@ -229,14 +268,16 @@ export class HUD {
     this.hpPanel.classList.toggle('low', v <= 30);
   }
 
-  setAmmo(mag, reserve, name, reloading) {
-    const key = `${mag}|${reserve}|${name}|${reloading ? 1 : 0}`;
+  setAmmo(mag, reserve, name, reloading, infinite = false) {
+    const key = `${mag}|${reserve}|${name}|${reloading ? 1 : 0}|${infinite ? 1 : 0}`;
     if (key === this._ammo) return;
     this._ammo = key;
     this.gunNameEl.textContent = name;
-    this.ammoEl.innerHTML = reloading ? '—' : `${mag}<i>/</i>${reserve}`;
+    if (infinite && !reloading) this.ammoEl.innerHTML = '∞<i>/</i>∞';
+    else this.ammoEl.innerHTML = reloading ? '—' : `${mag}<i>/</i>${reserve}`;
     this.reloadTag.classList.toggle('on', !!reloading);
-    this.ammoEl.classList.toggle('empty', mag === 0);
+    this.ammoEl.classList.toggle('empty', mag === 0 && !infinite);
+    this.ammoEl.classList.toggle('infinite', !!infinite);
   }
 
   setScore(kills, target) {
@@ -270,6 +311,60 @@ export class HUD {
     if (gap === this._gap) return;
     this._gap = gap;
     this.crosshair.style.setProperty('--gap', `${gap}px`);
+  }
+
+  applyAbility(node, progress, text, ready, active) {
+    node.ring.style.setProperty('--p', Math.max(0, Math.min(1, progress)).toFixed(3));
+    if (node.count.textContent !== text) node.count.textContent = text;
+    node.el.classList.toggle('ready', ready);
+    node.el.classList.toggle('active', active);
+    node.el.classList.toggle('cooling', !ready && !active);
+  }
+
+  setAbilities(s) {
+    const key = [
+      s.dashCharges, Math.ceil(s.dashTimer * 10),
+      s.smokeCharges, Math.ceil(s.smokeTimer * 10),
+      Math.round(s.ultCharge), Math.ceil(s.ultTimer * 10), s.ultActive ? 1 : 0,
+    ].join('|');
+    if (key === this._ab) return;
+    this._ab = key;
+
+    const dashP = (s.dashCharges + (s.dashCharges < s.dashMax && s.dashTimer > 0
+      ? 1 - s.dashTimer / s.dashRecharge : 0)) / s.dashMax;
+    const smokeP = (s.smokeCharges + (s.smokeCharges < s.smokeMax && s.smokeTimer > 0
+      ? 1 - s.smokeTimer / s.smokeRecharge : 0)) / s.smokeMax;
+    const ultP = s.ultActive ? s.ultTimer / s.ultDuration : s.ultCharge / 100;
+
+    this.applyAbility(
+      this.ab.dash, dashP,
+      s.dashCharges > 0 ? String(s.dashCharges) : `${Math.ceil(s.dashTimer)}s`,
+      s.dashCharges > 0, false
+    );
+    this.applyAbility(
+      this.ab.smoke, smokeP,
+      s.smokeCharges > 0 ? String(s.smokeCharges) : `${Math.ceil(s.smokeTimer)}s`,
+      s.smokeCharges > 0, false
+    );
+    this.applyAbility(
+      this.ab.ult, ultP,
+      s.ultActive ? `${Math.ceil(s.ultTimer)}s` : `${Math.round(s.ultCharge)}%`,
+      !s.ultActive && s.ultCharge >= 100, s.ultActive
+    );
+  }
+
+  setOverdrive(on) {
+    on = !!on;
+    if (on === this._od) return;
+    this._od = on;
+    this.overdriveEl.classList.toggle('on', on);
+  }
+
+  setSpeed(v) {
+    const p = Math.max(0, Math.min(1, v));
+    if (Math.abs(p - this._spd) < 0.03) return;
+    this._spd = p;
+    this.speedEl.style.opacity = (p * 0.65).toFixed(2);
   }
 
   hitmarker(headshot) {

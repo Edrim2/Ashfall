@@ -143,7 +143,7 @@ export class Bot {
 
     if (!this.alive) return;
 
-    const { player, walls, zone, active } = ctx;
+    const { player, walls, zone, active, blockers } = ctx;
 
     // Zona mata devagar quem fica fora
     if (active && zone && !zone.inside(this.position)) {
@@ -159,7 +159,8 @@ export class Bot {
 
     tmpA.set(this.position.x, 1.62, this.position.z);
     tmpB.set(player.position.x, player.position.y + (player.crouching ? 0.85 : 1.35), player.position.z);
-    const los = this.hasLOS(tmpA, tmpB, walls);
+    const losWalls = blockers && blockers.length ? walls.concat(blockers) : walls;
+    const los = this.hasLOS(tmpA, tmpB, losWalls);
 
     this.group.rotation.y = Math.atan2(dx, dz);
 

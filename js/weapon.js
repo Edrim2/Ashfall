@@ -176,16 +176,17 @@ export class Weapon {
 
     const def = this.def;
     const ammo = this.ammo[this.current];
+    const infinite = !!this.player.overdrive;
 
-    if (ammo.mag <= 0) {
+    if (ammo.mag <= 0 && !infinite) {
       this.cooldown = 0.3;
       this.audio.empty();
       this.reload();
       return;
     }
 
-    this.cooldown = def.rate;
-    ammo.mag--;
+    this.cooldown = infinite ? def.rate * 0.65 : def.rate;
+    if (!infinite) ammo.mag--;
 
     this.recoil = Math.min(4, this.recoil + def.visual);
     this.flash.visible = true;
@@ -229,11 +230,12 @@ export class Weapon {
           hitBot = true;
           const head = obj.userData.part === 'head';
           if (head) hitHead = true;
-          const dmg = def.damage * (head ? def.headMult : 1);
+          let dmg = def.damage * (head ? def.headMult : 1);
+          if (infinite) dmg *= 1.5;
           const killed = bot.takeDamage(dmg, true);
           if (killed && this.onKill) this.onKill(bot, head);
         } else if (obj.userData.hp !== undefined) {
-          obj.userData.hp -= def.damage;
+          obj.userData.hp -= def.damage * (infinite ? 1.5 : 1);
           if (obj.userData.hp <= 0) this.destroyTarget(obj);
         }
       }
@@ -255,7 +257,7 @@ export class Weapon {
   }
 
   reload() {
-    if (this.reloading) return;
+    if (this.reloading || this.player.overdrive) return;
     const def = this.def;
     const ammo = this.ammo[this.current];
     if (ammo.mag >= def.mag || ammo.reserve <= 0) return;
