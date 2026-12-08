@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" width="800" height="300">
+  <defs>
+    <linearGradient id="ember" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFB02E"/>
+      <stop offset="50%" stop-color="#FF5A1F"/>
+      <stop offset="100%" stop-color="#B3260E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Hexágono de cinza carvão -->
+  <polygon points="130,58 212,105 212,195 130,242 48,195 48,105" fill="#1C1C1E" stroke="#FF5A1F" stroke-width="5"/>
+
+  <!-- Brasas caindo -->
+  <rect x="112" y="92" width="12" height="12" transform="rotate(45 118 98)" fill="url(#ember)"/>
+  <rect x="150" y="116" width="10" height="10" transform="rotate(45 155 121)" fill="url(#ember)" opacity="0.85"/>
+  <rect x="122" y="144" width="9" height="9" transform="rotate(45 126 148)" fill="url(#ember)" opacity="0.7"/>
+  <rect x="158" y="168" width="7" height="7" transform="rotate(45 161 171)" fill="url(#ember)" opacity="0.55"/>
+  <rect x="104" y="180" width="6" height="6" transform="rotate(45 107 183)" fill="url(#ember)" opacity="0.4"/>
+
+  <!-- Chão de cinza -->
+  <line x1="70" y1="222" x2="190" y2="222" stroke="#6B6B70" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Texto -->
+  <text x="268" y="168" font-family="'Arial Black', Impact, 'Helvetica Neue', sans-serif" font-size="96" font-weight="900" fill="#E8E8EA" letter-spacing="2">ASH</text>
+  <text x="268" y="262" font-family="'Arial Black', Impact, 'Helvetica Neue', sans-serif" font-size="96" font-weight="900" fill="url(#ember)" letter-spacing="2">FALL</text>
+</svg>
