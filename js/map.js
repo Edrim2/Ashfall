@@ -390,34 +390,37 @@ function buildFactory(scene) {
   addWall(70, 0, 2, 142, 9, MAT.wallDark);
   addWall(-70, 0, 2, 142, 9, MAT.wallDark);
 
-  // Hangar de ataque (sul)
-  platform(0, -50, 34, 34, 0x12363b);
-  addWall(0, -50, 34, 2, 6);
-  addWall(-17, -50, 2, 30, 6);
-  addWall(17, -50, 2, 30, 6);
-  crate(-12, -62);
-  crate(12, -38);
-  crate(-16, -50);
-  crate(16, -50);
-  strip(0, -53, 30, 0.35, MAT.teal, 5.6);
-  siteMarker(0, -50, MAT.teal, 0x18e0c8, 'A');
+  // Hangar de ataque (sul) — offset assimétrico no eixo X
+  platform(10, -50, 30, 30, 0x12363b);
+  addWall(10, -50, 30, 2, 6);
+  addWall(-5, -50, 2, 24, 6);
+  addWall(25, -50, 2, 24, 6);
+  crate(-5, -62);
+  crate(25, -38);
+  crate(-5, -50);
+  crate(25, -50);
+  strip(0, -53, 30, 0.35, MAT.amber, 5.6);
+  siteMarker(0, -50, MAT.amber, 0xffb45a, 'A');
 
-  // Hangar de defesa (norte)
-  platform(0, 50, 34, 34, 0x3b121c);
-  addWall(0, 50, 34, 2, 6);
-  addWall(-17, 50, 2, 30, 6);
-  addWall(17, 50, 2, 30, 6);
-  crate(-12, 38);
-  crate(12, 62);
-  crate(-16, 50);
-  crate(16, 50);
-  strip(0, 53, 30, 0.35, MAT.red, 5.6);
-  siteMarker(0, 50, MAT.red, 0xff2d55, 'B');
+  // Hangar de defesa (norte) — espelhado de forma diferente
+  platform(-10, 50, 30, 30, 0x3b121c);
+  addWall(-10, 50, 30, 2, 6);
+  addWall(-25, 50, 2, 24, 6);
+  addWall(5, 50, 2, 24, 6);
+  crate(-25, 38);
+  crate(5, 62);
+  crate(-25, 50);
+  crate(5, 50);
+  strip(0, 53, 30, 0.35, MAT.amber, 5.6);
+  siteMarker(0, 50, MAT.amber, 0xffb45a, 'B');
 
   // Conector entre hangares
-  addWall(0, 0, 34, 2, 3);
+  addWall(-10, 0, 2, 20, 3);
+  addWall(10, 0, 2, 20, 3);
+  low(-5, -14, 10, 6, 1.25);
+  low(5, -14, 10, 6, 1.25);
 
-  // Coberturas nos corredores
+  // Coberturas nos corredores e zonas abertas
   crate(30, -25);
   crate(-30, -25);
   crate(30, 25);
@@ -426,6 +429,8 @@ function buildFactory(scene) {
   crate(45, -18);
   crate(-45, 18);
   crate(45, 18);
+  crate(0, -22);
+  crate(0, 22);
 
   // Coberturas baixas
   low(20, -30, 12, 8, 1.25);
