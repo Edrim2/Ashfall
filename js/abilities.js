@@ -27,8 +27,15 @@ export class Abilities {
     this.smokes = [];
     this.barriers = [];
     this.blasts = [];
+    this.shells = [];
     this.barrage = null;
     this.time = 0;
+    this.lastBoom = -10;
+
+    // Geometrias compartilhadas das explosões (criadas uma vez só).
+    this.shellGeo = new THREE.SphereGeometry(0.5, 8, 6);
+    this.blastGeo = new THREE.SphereGeometry(1, 14, 10);
+    this.shockGeo = new THREE.RingGeometry(0.82, 1, 40);
 
     this.raycaster = new THREE.Raycaster();
     this.tmpDir = new THREE.Vector3();
@@ -273,25 +280,66 @@ export class Abilities {
   }
 
   doBarrage(pitch, yaw) {
-    const spot = this.aimSpot(pitch, yaw, 14, 5, 30);
+    const spot = this.aimSpot(pitch, yaw, 24, 7, 48);
     this.clearBarrage();
 
+    const radius = 9.5;
+
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(3.4, 4.1, 42),
+      new THREE.RingGeometry(radius - 0.85, radius, 64),
       new THREE.MeshBasicMaterial({
         color: 0xff7a2d,
         transparent: true,
-        opacity: 0.75,
+        opacity: 0.8,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(spot.x, 0.08, spot.z);
+    ring.position.set(spot.x, 0.07, spot.z);
     this.scene.add(ring);
 
-    this.barrage = { x: spot.x, z: spot.z, timer: 4, tick: 0.35, ring };
-    this.banner('BOMBARDEIO', 'SAIA DA ÁREA');
+    const inner = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 0.24, radius * 0.32, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xffc46a,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    inner.rotation.x = -Math.PI / 2;
+    inner.position.set(spot.x, 0.08, spot.z);
+    this.scene.add(inner);
+
+    // Coluna de luz que marca a área de bombardeio de longe.
+    const beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius * 0.94, radius, 24, 40, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xff7a2d,
+        transparent: true,
+        opacity: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    beacon.position.set(spot.x, 12, spot.z);
+    this.scene.add(beacon);
+
+    this.barrage = {
+      x: spot.x,
+      z: spot.z,
+      radius,
+      timer: 5.2,
+      spawn: 0,
+      ring,
+      inner,
+      beacon,
+      ended: false,
+    };
+    this.banner('BOMBARDEIO', 'ÁREA GIGANTE · SAIA DAÍ');
     return true;
   }
 
@@ -379,19 +427,34 @@ export class Abilities {
   }
 
   clearBarrage() {
-    if (this.barrage) {
-      this.scene.remove(this.barrage.ring);
-      this.barrage.ring.geometry.dispose();
-      this.barrage.ring.material.dispose();
+    const b = this.barrage;
+    if (b) {
+      this.removeBarrageIndicator(b);
       this.barrage = null;
     }
+    for (const s of this.shells) {
+      this.scene.remove(s.mesh);
+      s.mesh.material.dispose();
+    }
+    this.shells.length = 0;
+  }
+
+  removeBarrageIndicator(b) {
+    for (const mesh of [b.ring, b.inner, b.beacon]) {
+      if (!mesh) continue;
+      this.scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    b.ring = b.inner = b.beacon = null;
   }
 
   clearBlasts() {
     for (const b of this.blasts) {
-      this.scene.remove(b.mesh);
-      b.mesh.geometry.dispose();
-      b.mesh.material.dispose();
+      this.scene.remove(b.core);
+      this.scene.remove(b.shock);
+      b.core.material.dispose();
+      b.shock.material.dispose();
     }
     this.blasts.length = 0;
   }
@@ -476,19 +539,25 @@ export class Abilities {
     }
 
     this.updateBarrage(dt);
-    this.updateBlasts(dt);
+    this.updateShells(dt);
     this.updateUlt(dt);
 
     for (let i = this.blasts.length - 1; i >= 0; i--) {
       const b = this.blasts[i];
       b.life -= dt;
       const k = 1 - Math.max(0, b.life / b.maxLife);
-      b.mesh.scale.setScalar(0.5 + k * 3.2);
-      b.mesh.material.opacity = Math.max(0, 0.8 * (1 - k));
+
+      b.core.scale.setScalar(0.6 + k * 6.2);
+      b.core.material.opacity = Math.max(0, 0.9 * (1 - k));
+
+      b.shock.scale.setScalar(0.5 + k * 8.5);
+      b.shock.material.opacity = Math.max(0, 0.8 * (1 - k));
+
       if (b.life <= 0) {
-        this.scene.remove(b.mesh);
-        b.mesh.geometry.dispose();
-        b.mesh.material.dispose();
+        this.scene.remove(b.core);
+        this.scene.remove(b.shock);
+        b.core.material.dispose();
+        b.shock.material.dispose();
         this.blasts.splice(i, 1);
       }
     }
@@ -498,46 +567,120 @@ export class Abilities {
     const b = this.barrage;
     if (!b) return;
     b.timer -= dt;
-    b.tick -= dt;
+    b.spawn -= dt;
+
     if (b.ring) {
-      b.ring.material.opacity = 0.55 + Math.sin(this.time * 10) * 0.2;
-      b.ring.rotation.z += dt * 0.6;
+      const pulse = 0.55 + Math.sin(this.time * 10) * 0.25;
+      b.ring.material.opacity = pulse;
+      b.inner.material.opacity = 0.3 + Math.sin(this.time * 8 + 1) * 0.18;
+      b.beacon.material.opacity = 0.07 + Math.sin(this.time * 6) * 0.04;
+      b.ring.rotation.z += dt * 0.5;
+      b.inner.rotation.z -= dt * 1.3;
     }
 
-    if (b.tick <= 0 && b.timer > 0) {
-      b.tick = 0.42;
-      const a = Math.random() * Math.PI * 2;
-      const r = Math.random() * 3.8;
-      const x = b.x + Math.cos(a) * r;
-      const z = b.z + Math.sin(a) * r;
-
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.55, 10, 8),
-        new THREE.MeshBasicMaterial({
-          color: 0xff7a2d,
-          transparent: true,
-          opacity: 0.8,
-          depthWrite: false,
-        })
-      );
-      mesh.position.set(x, 0.55, z);
-      this.scene.add(mesh);
-      this.blasts.push({ mesh, life: 0.34, maxLife: 0.34 });
-
-      if (this.audio) this.audio.explosion();
-      for (const bot of this.bots) {
-        if (!bot.alive) continue;
-        if (Math.hypot(bot.position.x - b.x, bot.position.z - b.z) <= 5.6) {
-          bot.takeDamage(24, true, true);
-        }
-      }
+    if (b.timer > 0 && b.spawn <= 0) {
+      b.spawn = 0.12 + Math.random() * 0.13;
+      this.spawnShell(b);
     }
 
-    if (b.timer <= 0) this.clearBarrage();
+    if (b.timer <= 0 && !b.ended) {
+      b.ended = true;
+      this.removeBarrageIndicator(b);
+      this.barrage = null;
+    }
   }
 
-  updateBlasts() {
-    // O ciclo dos clarões fica em update(); nada a fazer aqui.
+  spawnShell(b) {
+    // Distribuição uniforme dentro do círculo marcado.
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.sqrt(Math.random()) * b.radius;
+    const x = b.x + Math.cos(a) * r;
+    const z = b.z + Math.sin(a) * r;
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffc46a,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const mesh = new THREE.Mesh(this.shellGeo, mat);
+    mesh.scale.set(0.55, 2.6, 0.55);
+    mesh.position.set(x, 40, z);
+    this.scene.add(mesh);
+
+    this.shells.push({
+      mesh,
+      x,
+      z,
+      fromY: 28 + Math.random() * 14,
+      t: 0,
+      dur: 0.48 + Math.random() * 0.16,
+    });
+  }
+
+  updateShells(dt) {
+    for (let i = this.shells.length - 1; i >= 0; i--) {
+      const s = this.shells[i];
+      s.t += dt;
+      const k = Math.min(1, s.t / s.dur);
+      const y = s.fromY * (1 - k) + 0.4;
+      s.mesh.position.y = y;
+      s.mesh.scale.set(0.55, 2.6 - k * 1.1, 0.55);
+
+      if (k >= 1) {
+        this.scene.remove(s.mesh);
+        s.mesh.material.dispose();
+        this.shells.splice(i, 1);
+        this.explodeAt(s.x, s.z);
+      }
+    }
+  }
+
+  explodeAt(x, z) {
+    const core = new THREE.Mesh(
+      this.blastGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffb04a,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    core.position.set(x, 1.1, z);
+    this.scene.add(core);
+
+    const shock = new THREE.Mesh(
+      this.shockGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffd88a,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    shock.rotation.x = -Math.PI / 2;
+    shock.position.set(x, 0.1, z);
+    this.scene.add(shock);
+
+    this.blasts.push({ core, shock, life: 0.55, maxLife: 0.55 });
+
+    if (this.audio && this.time - this.lastBoom > 0.16) {
+      this.lastBoom = this.time;
+      this.audio.explosion();
+    }
+
+    const radius = 6.4;
+    for (const bot of this.bots) {
+      if (!bot.alive) continue;
+      const d = Math.hypot(bot.position.x - x, bot.position.z - z);
+      if (d > radius) continue;
+      const falloff = 1 - (d / radius) * 0.55;
+      bot.takeDamage(Math.round(34 * falloff), true, true);
+    }
   }
 
   updateUlt(dt) {
