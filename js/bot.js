@@ -27,6 +27,7 @@ export class Bot {
     this.tracers = [];
     this.hitMeshes = [];
     this.onDeath = null;
+    this.bobPhase = Math.random() * 10;
 
     this.build();
   }
@@ -170,7 +171,6 @@ export class Bot {
     // ---------- Movimento ----------
     let mx = 0, mz = 0;
     const preferred = 12;
-
     if (!los || dist > preferred + 7) {
       mx = dx / dist;
       mz = dz / dist;
@@ -206,6 +206,15 @@ export class Bot {
       this.position.z += mz * speed * dt;
       this.resolve('z', ctx.boxes);
       this.group.position.copy(this.position);
+    }
+
+    // Animação de caminhada: balanço suave no marcador do robô.
+    const movingNow = mx !== 0 || mz !== 0;
+    if (movingNow) {
+      this.bobPhase += dt * 7;
+      this.marker.position.y = 2.3 + Math.sin(this.bobPhase) * 0.035;
+    } else {
+      this.marker.position.y = 2.3;
     }
 
     // ---------- Tiro ----------

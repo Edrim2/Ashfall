@@ -26,6 +26,10 @@ export class Weapon {
     this.reloading = false;
     this.reloadTimer = 0;
     this.switchTimer = 0;
+    this.switchDur = 0.25;
+    this.switchT = 0;
+    this._switchFromPos = new THREE.Vector3();
+    this._switchFromQuat = new THREE.Quaternion();
     this.traces = [];
     this.recoil = 0;
     this.flashTimer = 0;
@@ -338,16 +342,30 @@ export class Weapon {
     const swayY = Math.sin(this.swayT * 2.1) * 0.0035 * swayScale + Math.cos(this.swayT * 0.8) * 0.0015 * swayScale;
     const lean = realism ? (this.player.lean || 0) : 0;
     const recoilVis = realism ? this.recoil * 0.12 : 0;
+    const reloadKick = this.reloading ? Math.sin(this.swayT * 24) * 0.09 : 0;
+
+    // Durante o dash o canivete dá um recuo extra (arranque).
+    if (this.player.dashing) this.recoil = Math.min(4, this.recoil + 0.45);
 
     this.gun.position.set(
       this.gunBase.x + swayX,
       this.gunBase.y + swayY + this.recoil * 0.02 - this.tilt * 0.10,
       this.gunBase.z + this.recoil * 0.07 + this.tilt * 0.055
     );
-    this.gun.rotation.x = recoilVis + (realism ? this.tilt * 0.55 : 0);
+    this.gun.rotation.x = recoilVis + (realism ? this.tilt * 0.55 : 0) + reloadKick;
     this.gun.rotation.z = -swayX * 2.2 + lean * 0.012;
     this.gun.rotation.y = -0.03;
     this.gun.scale.setScalar(this.def.scale || 1);
+
+    // Animação de troca de arma: canivete interpola da arma anterior pra nova.
+    if (this.switchTimer > 0) {
+      this.switchT = Math.min(1, this.switchT + dt / this.switchDur);
+      const k = 1 - Math.pow(1 - this.switchT, 3);
+      this.gun.position.lerp(this._switchFromPos, k);
+      this.gun.quaternion.slerp(this._switchFromQuat, k);
+    } else {
+      this.switchT = 0;
+    }
 
     if (this.flashTimer > 0) {
       this.flashTimer -= dt;
@@ -525,6 +543,9 @@ export class Weapon {
     const i = this.order.indexOf(this.current);
     this.current = this.order[(i + 1) % this.order.length];
     this.switchTimer = 0.4;
+    this.switchT = 0;
+    this._switchFromPos.copy(this.gun.position);
+    this._switchFromQuat.copy(this.gun.quaternion);
     this.cooldown = 0;
     this.recoil = 0;
     this.showModel();

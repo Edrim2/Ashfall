@@ -253,7 +253,9 @@ export class Player {
         this.stepEvent = true;
       }
     }
-    this.bobAmp += (Math.min(1, this.speed / this.maxSpeed) - this.bobAmp) * Math.min(1, dt * 9);
+    // Durante dash/rolagem/agachamento o balanço deixa de existir (estado de animação).
+    const bobSrc = (this.dashTime > 0 || this.slideTime > 0 || this.crouching) ? 0 : Math.min(1, this.speed / this.maxSpeed);
+    this.bobAmp += (bobSrc - this.bobAmp) * Math.min(1, dt * 9);
     this.lean += (move.x - this.lean) * Math.min(1, dt * 10);
   }
 
