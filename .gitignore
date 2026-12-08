@@ -1,0 +1,11 @@
+node_modules/
+local.properties
+npm-debug.log*
+.DS_Store
+ios/
+dist/
+*.apk
+android/*.keystore
+android/keystore.properties
+android/**/build/
+android/.gradle/
