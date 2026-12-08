@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Ashfall</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="rotate-msg">
+    <div class="rotate-icon">📱</div>
+    <p>Gire o celular para jogar na horizontal</p>
+  </div>
+
+  <div id="hud">
+    <div id="joystick-zone"></div>
+    <div id="aim-zone"></div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // Tenta travar em paisagem na primeira toque.
+    // Precisa de tela cheia antes; navegadores só aceitam com gesto do usuário.
+    // Se não suportar (ex.: iPhone), o aviso "gire o celular" cobre.
+    (function () {
+      let tried = false;
+      function lockLandscape() {
+        if (tried) return;
+        tried = true;
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(el)).then(() => {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          }).catch(() => {});
+        }
+      }
+      document.addEventListener('touchstart', lockLandscape, { once: true, passive: true });
+      document.addEventListener('click', lockLandscape, { once: true });
+    })();
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
