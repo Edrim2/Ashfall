@@ -113,3 +113,6 @@ js/hud.js           interface e telas
 js/audio.js         sons sintetizados com WebAudio
 js/map.js           mapa inspirado no Valorant, caixas, alvos e pontos de spawn
 ```
+#COMO JOGAR
+acesse esse site:
+https://edrim2.github.io/Ashfall/
