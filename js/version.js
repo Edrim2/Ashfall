@@ -1,5 +1,5 @@
 // Versão do jogo e checagem de atualização (GitHub Pages -> version.json).
-export const GAME_VERSION = '1.0.7';
+export const GAME_VERSION = '1.0.8';
 // URL canônica (funciona no APK/Capacitor e no web)
 const VERSION_URLS = [
   './version.json',
