@@ -1866,3 +1866,52 @@ button { font-family: inherit; }
   cursor: pointer;
 }
 .top-toggle:active { transform: scale(0.96); }
+
+/* ---------- Modal de atualização ---------- */
+#update-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(3, 5, 8, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#update-modal.show { display: flex; }
+.update-card {
+  width: min(420px, 92vw);
+  padding: 28px 26px 24px;
+  text-align: center;
+  background: rgba(9, 13, 20, 0.96);
+  border: 1px solid rgba(24, 224, 200, 0.35);
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  position: relative;
+  box-shadow: 0 0 40px rgba(24, 224, 200, 0.08);
+}
+.update-card::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--teal), transparent);
+}
+.update-icon { font-size: 34px; margin-bottom: 8px; }
+.update-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #fff;
+}
+.update-card p {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: rgba(255,255,255,0.72);
+  letter-spacing: 0.04em;
+}
+.update-card p b { color: var(--teal); }
+.update-card .cta { width: 100%; margin-top: 8px; }

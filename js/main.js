@@ -9,6 +9,7 @@ import { Lobby } from './lobby.js';
 import { buildMap } from './map.js';
 import { loadLoadout, normalizeLoadout, AGENTS, MODES } from './loadout.js';
 import { loadSettings, applySettings, getSettings } from './settings.js';
+import { GAME_VERSION, checkForUpdate } from './version.js';
 import { input, updateKeyboard, resetInput } from './input.js';
 import { audio } from './audio.js';
 
@@ -499,3 +500,114 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// ---------- Atualização ----------
+const updateModal = document.getElementById('update-modal');
+const updateVerEl = document.getElementById('update-ver');
+const btnUpdate = document.getElementById('btn-update');
+const btnUpdateLater = document.getElementById('btn-update-later');
+let updateSeenVersion = null;
+
+function showUpdateModal(latest) {
+  if (!updateModal) return;
+  updateSeenVersion = latest;
+  if (updateVerEl) updateVerEl.textContent = latest;
+  updateModal.classList.add('show');
+}
+function hideUpdateModal() {
+  if (updateModal) updateModal.classList.remove('show');
+}
+
+async function doUpdate() {
+  hideUpdateModal();
+  const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  if (isNative) {
+    // No APK, a atualização real é baixar o novo APK.
+    const url = 'https://edrim2.github.io/Ashfall/Ashfall.apk';
+    try { window.open(url, '_blank'); } catch (e) { location.href = url; }
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.update().catch(() => {})));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  } catch (e) { /* noop */ }
+  const url = new URL(location.href);
+  url.searchParams.set('v', String(Date.now()));
+  location.replace(url.toString());
+}
+
+if (btnUpdate) btnUpdate.addEventListener('click', doUpdate);
+if (btnUpdateLater) btnUpdateLater.addEventListener('click', hideUpdateModal);
+
+async function notifyUpdate(latest) {
+  // Notificação do sistema quando o jogador não está no jogo
+  try {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      await Notification.requestPermission().catch(() => {});
+    }
+    if (Notification.permission !== 'granted') return;
+    const title = 'Ashfall — Nova atualização';
+    const body = `A versão ${latest} já está disponível. Toque para atualizar.`;
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification(title, {
+        body,
+        icon: './ashfall-logo.svg',
+        badge: './ashfall-logo.svg',
+        tag: 'ashfall-update',
+        renotify: true,
+        data: { url: location.href },
+      });
+    } else {
+      const n = new Notification(title, { body, icon: './ashfall-logo.svg', tag: 'ashfall-update' });
+      n.onclick = () => { window.focus(); doUpdate(); };
+    }
+  } catch (e) { /* noop */ }
+}
+
+async function runUpdateCheck() {
+  const latest = await checkForUpdate((v) => {
+    showUpdateModal(v);
+    if (document.hidden || match.state !== 'playing') notifyUpdate(v);
+  });
+  // também notifica se já vimos versão e usuário voltou (hidden->visible)
+  if (latest && (document.hidden || match.state !== 'playing')) notifyUpdate(latest);
+  return latest;
+}
+
+async function maybeAskNotificationPermission() {
+  try {
+    if ('Notification' in window && Notification.permission === 'default') {
+      await Notification.requestPermission().catch(() => {});
+    }
+  } catch (e) { /* noop */ }
+}
+// pede permissão no primeiro gesto (suave, junto com outros gestos)
+document.addEventListener('touchstart', maybeAskNotificationPermission, { once: true, passive: true });
+document.addEventListener('click', maybeAskNotificationPermission, { once: true });
+
+// Registra service worker (para notificação/offline shell)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'ashfall-update') runUpdateCheck();
+  });
+}
+
+// Checa no boot e periodicamente (a cada 5 min) + ao voltar pro app
+runUpdateCheck();
+setInterval(() => runUpdateCheck(), 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) runUpdateCheck();
+});
+
+console.log('[Ashfall] versão', GAME_VERSION);
